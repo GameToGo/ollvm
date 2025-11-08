@@ -22,6 +22,9 @@
 #  include "emplace_constructible.h"
 #  include "container_test_types.h"
 #endif
+#ifndef TEST_HAS_NO_EXCEPTIONS
+#  include "../common.h"
+#endif
 
 TEST_CONSTEXPR_CXX20 bool test() {
 #if TEST_STD_VER >= 11
@@ -175,10 +178,45 @@ TEST_CONSTEXPR_CXX20 bool test() {
   return true;
 }
 
+void test_assign_exception_leak() {
+  // Test whether __construct_at_end leaks when exception
+#ifndef TEST_HAS_NO_EXCEPTIONS
+#  if TEST_STD_VER >= 11
+  {
+    // new size <= cap && new size > size
+    leak_throw_context ctx(4);
+    std::vector<leak_throw_t> v;
+    v.reserve(3);
+    try {
+      std::vector<leak_throw_t> data(2);
+      v.assign(data.begin(), data.end());
+    } catch (int) {
+    }
+    CHECK_NEW_DELETE_DIFF(1);
+  }
+  check_new_delete_called();
+
+  {
+    // new size > cap
+    leak_throw_context ctx(4);
+    std::vector<leak_throw_t> v;
+    try {
+      std::vector<leak_throw_t> data(2);
+      v.assign(data.begin(), data.end());
+    } catch (int) {
+    }
+    CHECK_NEW_DELETE_DIFF(1);
+  }
+  check_new_delete_called();
+#  endif
+#endif
+}
+
 int main(int, char**) {
   test();
 #if TEST_STD_VER > 17
   static_assert(test());
 #endif
+  test_assign_exception_leak();
   return 0;
 }

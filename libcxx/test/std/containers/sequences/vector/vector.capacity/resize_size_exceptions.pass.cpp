@@ -17,7 +17,9 @@
 #include <type_traits>
 #include <vector>
 
-#include "../common.h"
+#ifndef TEST_HAS_NO_EXCEPTIONS
+#  include "../common.h"
+#endif
 #include "MoveOnly.h"
 #include "count_new.h"
 #include "increasing_allocator.h"
@@ -384,6 +386,41 @@ void test_move_ctor_exceptions() {
 
 #endif
 
+void test_resize_exception_leak() {
+  // Test whether __construct_at_end leaks when exception
+#ifndef TEST_HAS_NO_EXCEPTIONS
+#  if TEST_STD_VER >= 11
+  {
+    // cap < size
+    leak_throw_context ctx;
+    std::vector<leak_throw_t> v;
+    v.reserve(5);
+    try {
+      v.resize(4);
+    } catch (int) {
+    }
+    CHECK_NEW_DELETE_DIFF(1);
+  }
+  check_new_delete_called();
+
+  // void resize(size_type __sz, const_reference __x)
+  {
+    // cap < size
+    leak_throw_context ctx(3);
+    std::vector<leak_throw_t> v;
+    v.reserve(5);
+    try {
+      leak_throw_t e;
+      v.resize(4, e);
+    } catch (int) {
+    }
+    CHECK_NEW_DELETE_DIFF(1);
+  }
+  check_new_delete_called();
+#  endif
+#endif
+}
+
 int main(int, char**) {
   test_allocation_exceptions();
   test_default_ctor_exceptions();
@@ -391,4 +428,5 @@ int main(int, char**) {
 #if TEST_STD_VER >= 11
   test_move_ctor_exceptions();
 #endif
+  test_resize_exception_leak();
 }

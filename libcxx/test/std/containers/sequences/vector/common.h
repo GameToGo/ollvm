@@ -260,4 +260,70 @@ inline std::vector<std::string> getStringInputsWithLength(std::size_t n, std::si
   return v;
 }
 
+struct leak_throw_context {
+  leak_throw_context(int lim = 2) {
+    num()   = 0;
+    limit() = lim;
+  }
+
+  static int& num() {
+    static int n = 0;
+    return n;
+  }
+
+  static int& limit() {
+    static int lim = 0;
+    return lim;
+  }
+
+  static void inc() {
+    ++num();
+    if (num() >= limit()) {
+      --num();
+      throw 1;
+    }
+  }
+
+  static void dec() { --num(); }
+};
+
+class leak_throw_t {
+public:
+  leak_throw_t() : data(new int(1)) {
+    try {
+      leak_throw_context::inc();
+    } catch (int) {
+      delete data;
+      throw;
+    }
+  }
+
+  leak_throw_t(leak_throw_t const&) : data(new int(1)) {
+    try {
+      leak_throw_context::inc();
+    } catch (int) {
+      delete data;
+      throw;
+    }
+  }
+
+  ~leak_throw_t() {
+    if (data) {
+      delete data;
+      leak_throw_context::dec();
+    }
+  }
+
+  leak_throw_t& operator=(leak_throw_t const&) { return *this; }
+
+private:
+  int* data;
+};
+
+#ifdef DISABLE_NEW_COUNT
+#  define CHECK_NEW_DELETE_DIFF(...)
+#else
+#  define CHECK_NEW_DELETE_DIFF(__n) assert(globalMemCounter.new_called == globalMemCounter.delete_called + __n)
+#endif
+
 #endif // TEST_STD_CONTAINERS_SEQUENCES_VECTOR_COMMON_H
