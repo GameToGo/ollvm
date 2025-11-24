@@ -8246,9 +8246,8 @@ private:
           // components (offset/length/stride) have a concrete element type to
           // work with. This makes pointer-backed sections behave consistently
           // with CAT/VAT/array bases.
-          if (const auto *PtrType = Ty->getAs<PointerType>()) {
+          if (const auto *PtrType = Ty->getAs<PointerType>())
             ElementType = PtrType->getPointeeType().getTypePtr();
-          }
         } else {
           // Any component after the first should never have a raw pointer type;
           // by this point. ElementType must already be known (set above or in
@@ -8258,7 +8257,7 @@ private:
         }
 
         // At this stage, if ElementType was a base pointer and we are in the
-        // first iteration, it has been computed. 
+        // first iteration, it has been computed.
         if (ElementType) {
           // For the case that having pointer as base, we need to remove one
           // level of indirection.
