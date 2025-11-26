@@ -635,14 +635,30 @@ void CodeGenFunction::EmitCXXTryStmt(const CXXTryStmt &S) {
     ExitCXXTryStmt(S);
 }
 
+struct TerminateTryScope final : EHScopeStack::Cleanup {
+  llvm::BasicBlock *InvokeDest;
+
+  TerminateTryScope(llvm::BasicBlock *BB) : InvokeDest(BB) {}
+
+  void Emit(CodeGenFunction &CGF, Flags flags) override {
+    CGF.EmitSehTryScopeEnd(InvokeDest);
+  }
+};
+
+struct HandlerInfo {
+  CatchTypeInfo TypeInfo;
+  bool RequiresSehScope;
+};
+
 void CodeGenFunction::EnterCXXTryStmt(const CXXTryStmt &S, bool IsFnTryBlock) {
   unsigned NumHandlers = S.getNumHandlers();
-  EHCatchScope *CatchScope = EHStack.pushCatch(NumHandlers);
+  unsigned NumHandlerInfos = NumHandlers > 0 ? NumHandlers - 1 : 0;
+  llvm::BasicBlock *DispatchBlock = nullptr;
+  llvm::SmallVector<HandlerInfo> HandlerInfos;
+  HandlerInfos.reserve(NumHandlerInfos);
 
   for (unsigned I = 0; I != NumHandlers; ++I) {
     const CXXCatchStmt *C = S.getHandler(I);
-
-    llvm::BasicBlock *Handler = createBasicBlock("catch");
     if (C->getExceptionDecl()) {
       // FIXME: Dropping the reference type on the type into makes it
       // impossible to correctly implement catch-by-reference
@@ -660,14 +676,32 @@ void CodeGenFunction::EnterCXXTryStmt(const CXXTryStmt &S, bool IsFnTryBlock) {
       else
         TypeInfo = CGM.getCXXABI().getAddrOfCXXCatchHandlerType(
             CaughtType, C->getCaughtType());
-      CatchScope->setHandler(I, TypeInfo, Handler);
+      HandlerInfos.push_back({TypeInfo, false});
     } else {
+      bool HasEHa = getLangOpts().EHAsynch;
       // No exception decl indicates '...', a catch-all.
-      CatchScope->setHandler(I, CGM.getCXXABI().getCatchAllTypeInfo(), Handler);
+      HandlerInfos.push_back({CGM.getCXXABI().getCatchAllTypeInfo(), HasEHa});
+      if (HasEHa) {
+        DispatchBlock = createBasicBlock("catch.dispatch");
+        // Push a terminator for the created SEH __try scope
+        EHStack.pushCleanup<TerminateTryScope>(NormalCleanup, DispatchBlock);
+      }
+    }
+  }
+
+  EHCatchScope *CatchScope = EHStack.pushCatch(NumHandlers);
+
+  for (unsigned I = 0; I < HandlerInfos.size(); ++I) {
+    llvm::BasicBlock *Handler = createBasicBlock("catch");
+    auto HandlerInfo = HandlerInfos[I];
+    CatchScope->setHandler(I, HandlerInfo.TypeInfo, Handler);
+
+    if (HandlerInfo.RequiresSehScope) {
       // Under async exceptions, catch(...) need to catch HW exception too
       // Mark scope with SehTryBegin as a SEH __try scope
-      if (getLangOpts().EHAsynch)
-        EmitSehTryScopeBegin();
+      auto &Scope = *EHStack.find(EHStack.getInnermostEHScope());
+      Scope.setCachedEHDispatchBlock(DispatchBlock);
+      EmitSehTryScopeBegin();
     }
   }
 }
@@ -2186,7 +2220,16 @@ void CodeGenFunction::EnterSEHTryStmt(const SEHTryStmt &S) {
   // Otherwise, we must have an __except block.
   const SEHExceptStmt *Except = S.getExceptHandler();
   assert(Except);
+
+  auto *DispatchBlock = createBasicBlock("catch.dispatch");
+  if (getLangOpts().EHAsynch) {
+    EHStack.pushCleanup<TerminateTryScope>(NormalCleanup, DispatchBlock);
+  }
+
   EHCatchScope *CatchScope = EHStack.pushCatch(1);
+  auto &Scope = *EHStack.find(EHStack.getInnermostEHScope());
+  Scope.setCachedEHDispatchBlock(DispatchBlock);
+
   SEHCodeSlotStack.push_back(
       CreateMemTemp(getContext().IntTy, "__exception_code"));
 
