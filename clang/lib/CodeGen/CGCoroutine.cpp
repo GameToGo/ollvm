@@ -53,10 +53,6 @@ struct clang::CodeGen::CGCoroData {
   // handler, this is null.
   llvm::Value *ResumeEHVar = nullptr;
 
-  // Stores the i1 that identify if control flows off the end of the coroutine
-  // body
-  llvm::PHINode *BodyDone = nullptr;
-
   // Stores the jump destination just before the coroutine memory is freed.
   // This is the destination that every suspend point jumps to for the cleanup
   // branch.
@@ -603,18 +599,14 @@ namespace {
 struct CallCoroDelete final : public EHScopeStack::Cleanup {
   Stmt *Deallocate;
 
-  void Emit(CodeGenFunction &CGF, Flags F) override {
-    // Cleanup always happens on unwind. No need for pre-cleanup check.
-    if (F.isForNormalCleanup())
-      EmitPreCleanup(CGF);
-    // Emit "if (coro.free(CoroId, CoroBegin)) Deallocate;"
+  // Emit "if (coro.free(CoroId, CoroBegin)) Deallocate;"
 
-    // Note: That deallocation will be emitted twice: once for a normal exit and
-    // once for exceptional exit. This usage is safe because Deallocate does not
-    // contain any declarations. The SubStmtBuilder::makeNewAndDeleteExpr()
-    // builds a single call to a deallocation function which is safe to emit
-    // multiple times.
-
+  // Note: That deallocation will be emitted twice: once for a normal exit and
+  // once for exceptional exit. This usage is safe because Deallocate does not
+  // contain any declarations. The SubStmtBuilder::makeNewAndDeleteExpr()
+  // builds a single call to a deallocation function which is safe to emit
+  // multiple times.
+  void Emit(CodeGenFunction &CGF, Flags) override {
     // Remember the current point, as we are going to emit deallocation code
     // first to get to coro.free instruction that is an argument to a delete
     // call.
@@ -650,24 +642,6 @@ struct CallCoroDelete final : public EHScopeStack::Cleanup {
     CGF.Builder.SetInsertPoint(AfterFreeBB);
   }
   explicit CallCoroDelete(Stmt *DeallocStmt) : Deallocate(DeallocStmt) {}
-
-private:
-  void EmitPreCleanup(CodeGenFunction &CGF) {
-    auto &Builder = CGF.Builder;
-    auto &Data = *CGF.CurCoro.Data;
-    auto *BodyDone = Data.BodyDone;
-    BasicBlock *SaveInsertBlock = Builder.GetInsertBlock();
-    BasicBlock *PreConvBB = BodyDone->getParent();
-    BasicBlock *AfterConvBB =
-        cast<llvm::BranchInst>(PreConvBB->getTerminator())->getSuccessor(1);
-    BasicBlock *CleanupBB = AfterConvBB->getSingleSuccessor();
-    BasicBlock *RetBB = Data.CleanupJD.getBlock();
-
-    AfterConvBB->getTerminator()->eraseFromParent();
-    Builder.SetInsertPoint(AfterConvBB);
-    Builder.CreateCondBr(BodyDone, CleanupBB, RetBB);
-    Builder.SetInsertPoint(SaveInsertBlock);
-  }
 };
 }
 
@@ -807,17 +781,19 @@ struct GetReturnObjectManager {
   }
 
   void EmitGroConv() {
+    // GRO conversion is unnecessary when get_return_object's type matches the
+    // coroutine return type.
+    if (DirectEmit)
+      return;
+
     auto *InsertPt = Builder.GetInsertBlock();
     auto *PreConvBB = CGF.CurCoro.Data->SuspendBB;
     auto *AfterConvBB =
         CGF.createBasicBlock("after.gro.conv", CGF.CurFn, InsertPt);
     Builder.SetInsertPoint(AfterConvBB);
-    BasicBlock *AfterFinalBB = nullptr;
-    if (InsertPt) {
-      AfterFinalBB = InsertPt->getSinglePredecessor();
-      InsertPt->replaceAllUsesWith(PreConvBB);
-      Builder.CreateBr(InsertPt);
-    }
+    BasicBlock *AfterFinalBB = InsertPt->getSinglePredecessor();
+    InsertPt->replaceAllUsesWith(PreConvBB);
+    Builder.CreateBr(InsertPt);
 
     auto *ConvBB = CGF.createBasicBlock("gro.conv", CGF.CurFn, AfterConvBB);
     Builder.SetInsertPoint(ConvBB);
@@ -831,12 +807,12 @@ struct GetReturnObjectManager {
       auto *V = (Pred == AfterFinalBB) ? Builder.getTrue() : Builder.getFalse();
       BodyDone->addIncoming(V, Pred);
     }
-    CGF.CurCoro.Data->BodyDone = BodyDone;
+
     auto *InRampFn = CGF.CGM.getIntrinsic(llvm::Intrinsic::coro_is_in_ramp);
     auto *InRamp = Builder.CreateCall(InRampFn, {}, "InRamp");
     Builder.CreateCondBr(InRamp, ConvBB, AfterConvBB);
 
-    Builder.SetInsertPoint(InsertPt == nullptr ? AfterConvBB : InsertPt);
+    Builder.SetInsertPoint(InsertPt);
   }
 };
 } // namespace
@@ -860,13 +836,20 @@ void CodeGenFunction::EmitCoroutineBody(const CoroutineBodyStmt &S) {
   auto *InitBB = createBasicBlock("coro.init");
   auto *FinalBB = createBasicBlock("coro.final");
   auto *RetBB = createBasicBlock("coro.ret");
-  auto *PreConvBB = createBasicBlock("pre.gvo.conv");
 
   auto *CoroId = Builder.CreateCall(
       CGM.getIntrinsic(llvm::Intrinsic::coro_id),
       {Builder.getInt32(NewAlign), NullPtr, NullPtr, NullPtr});
   createCoroData(*this, CurCoro, CoroId);
-  CurCoro.Data->SuspendBB = PreConvBB;
+
+  GetReturnObjectManager GroManager(*this, S);
+  BasicBlock *PreConvBB = nullptr;
+  if (GroManager.DirectEmit)
+    CurCoro.Data->SuspendBB = RetBB;
+  else {
+    PreConvBB = createBasicBlock("pre.gvo.conv");
+    CurCoro.Data->SuspendBB = PreConvBB;
+  }
   assert(ShouldEmitLifetimeMarkers &&
          "Must emit lifetime intrinsics for coroutines");
 
@@ -909,8 +892,6 @@ void CodeGenFunction::EmitCoroutineBody(const CoroutineBodyStmt &S) {
   auto *CoroBegin = Builder.CreateCall(
       CGM.getIntrinsic(llvm::Intrinsic::coro_begin), {CoroId, Phi});
   CurCoro.Data->CoroBegin = CoroBegin;
-
-  GetReturnObjectManager GroManager(*this, S);
 
   CurCoro.Data->CleanupJD = getJumpDestInCurrentScope(RetBB);
   {
@@ -1022,6 +1003,7 @@ void CodeGenFunction::EmitCoroutineBody(const CoroutineBodyStmt &S) {
       // We don't need FinalBB. Emit it to make sure the block is deleted.
       EmitBlock(FinalBB, /*IsFinished=*/true);
     }
+
     GroManager.EmitGroConv();
   }
 
@@ -1046,12 +1028,26 @@ void CodeGenFunction::EmitCoroutineBody(const CoroutineBodyStmt &S) {
     // shouldn't change the AST.
     if (PreviousRetValue)
       cast<ReturnStmt>(Ret)->setRetValue(PreviousRetValue);
-    // Send GRO conversion to ConvBB
-    auto *ConvBB =
-        cast<llvm::BranchInst>(PreConvBB->getTerminator())->getSuccessor(0);
-    auto FromIt = ++RetBB->getFirstInsertionPt();
-    auto ToIt = RetBB->getTerminator()->getIterator();
-    ConvBB->splice(ConvBB->getFirstNonPHIIt(), RetBB, FromIt, ToIt);
+
+    if (!GroManager.DirectEmit) {
+      // Send GRO conversion to ConvBB
+      auto *ConvBB =
+          cast<llvm::BranchInst>(PreConvBB->getTerminator())->getSuccessor(0);
+      auto FromIt = ++RetBB->getFirstInsertionPt();
+      auto ToIt = RetBB->getTerminator()->getIterator();
+      ConvBB->splice(ConvBB->getFirstNonPHIIt(), RetBB, FromIt, ToIt);
+
+      // After gro conversion, destroy the coroutine if it finishes execution.
+      BasicBlock *AfterConvBB =
+          cast<llvm::BranchInst>(PreConvBB->getTerminator())->getSuccessor(1);
+      BasicBlock *CleanupBB = AfterConvBB->getSingleSuccessor();
+      auto *BodyDone = &*PreConvBB->phis().begin();
+
+      AfterConvBB->getTerminator()->eraseFromParent();
+      Builder.SetInsertPoint(AfterConvBB);
+      Builder.CreateCondBr(BodyDone, CleanupBB, RetBB);
+      Builder.ClearInsertionPoint();
+    }
   }
   // LLVM require the frontend to mark the coroutine.
   CurFn->setPresplitCoroutine();
