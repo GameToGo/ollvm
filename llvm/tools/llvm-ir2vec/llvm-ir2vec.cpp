@@ -152,18 +152,6 @@ static cl::opt<EmbeddingLevel>
           cl::init(FunctionLevel), cl::sub(EmbeddingsSubCmd),
           cl::cat(CommonCategory));
 
-/// Entity mappings: [entity_name]
-using EntityList = std::vector<std::string>;
-
-/// Basic block embeddings: [{bb_name, Embedding}]
-using BBVecList = std::vector<std::pair<std::string, ir2vec::Embedding>>;
-
-/// Instruction embeddings: [{instruction_string, Embedding}]
-using InstVecList = std::vector<std::pair<std::string, ir2vec::Embedding>>;
-
-/// Function embeddings: [Embedding]
-using FuncVecList = std::vector<ir2vec::Embedding>;
-
 struct Triplet {
   unsigned Head;
   unsigned Tail;
@@ -176,6 +164,18 @@ struct TripletResult {
 };
 
 namespace ir2vec {
+/// Entity mappings: [entity_name]
+using EntityList = std::vector<std::string>;
+
+/// Basic block embeddings: [{bb_ptr, Embedding}]
+using BBVecList = std::vector<std::pair<const BasicBlock *, ir2vec::Embedding>>;
+
+/// Instruction embeddings: [{instruction_ptr, Embedding}]
+using InstVecList =
+    std::vector<std::pair<const Instruction *, ir2vec::Embedding>>;
+
+/// Function embeddings: [Embedding]
+using FuncVecList = std::vector<ir2vec::Embedding>;
 
 /// Relation types for triplet generation
 enum RelationType {
@@ -206,12 +206,12 @@ public:
     return Vocab->isValid();
   }
 
-  TripletResult getTriplets(const Function &F) const {
+  TripletResult generateTriplets(const Function &F) const {
+    if (F.isDeclaration())
+      return {};
+
     TripletResult Result;
     Result.MaxRelation = 0;
-
-    if (F.isDeclaration())
-      return Result;
 
     unsigned MaxRelation = NextRelation;
     unsigned PrevOpcode = 0;
@@ -222,6 +222,7 @@ public:
         unsigned Opcode = Vocabulary::getIndex(I.getOpcode());
         unsigned TypeID = Vocabulary::getIndex(I.getType()->getTypeID());
 
+        // Add "Next" relationship with previous instruction
         if (HasPrevOpcode) {
           Result.Triplets.push_back({PrevOpcode, Opcode, NextRelation});
           LLVM_DEBUG(dbgs()
@@ -230,12 +231,14 @@ public:
                      << "Next\n");
         }
 
+        // Add "Type" relationship
         Result.Triplets.push_back({Opcode, TypeID, TypeRelation});
         LLVM_DEBUG(
             dbgs() << Vocabulary::getVocabKeyForOpcode(Opcode + 1) << '\t'
                    << Vocabulary::getVocabKeyForTypeID(I.getType()->getTypeID())
                    << '\t' << "Type\n");
 
+        // Add "Arg" relationships
         unsigned ArgIndex = 0;
         for (const Use &U : I.operands()) {
           unsigned OperandID = Vocabulary::getIndex(*U.get());
@@ -251,10 +254,9 @@ public:
 
           ++ArgIndex;
         }
-
-        if (ArgIndex > 0) {
+        // Only update MaxRelation if there were operands
+        if (ArgIndex > 0)
           MaxRelation = std::max(MaxRelation, ArgRelation + ArgIndex - 1);
-        }
 
         PrevOpcode = Opcode;
         HasPrevOpcode = true;
@@ -265,12 +267,14 @@ public:
     return Result;
   }
 
-  TripletResult getTriplets() const {
+  TripletResult generateTriplets() const {
     TripletResult Result;
     Result.MaxRelation = NextRelation;
 
     for (const Function &F : M) {
-      TripletResult FuncResult = getTriplets(F);
+      if (F.isDeclaration())
+        continue;
+      TripletResult FuncResult = generateTriplets(F);
       Result.MaxRelation = std::max(Result.MaxRelation, FuncResult.MaxRelation);
       Result.Triplets.insert(Result.Triplets.end(), FuncResult.Triplets.begin(),
                              FuncResult.Triplets.end());
@@ -282,18 +286,15 @@ public:
   /// Generate triplets for the module
   /// Output format: MAX_RELATION=N header followed by relationships
   void generateTriplets(raw_ostream &OS) const {
-    auto Result = getTriplets();
+    auto Result = generateTriplets();
     OS << "MAX_RELATION=" << Result.MaxRelation << '\n';
-    for (const auto &T : Result.Triplets) {
+    for (const auto &T : Result.Triplets)
       OS << T.Head << '\t' << T.Tail << '\t' << T.Relation << '\n';
-    }
   }
 
   static EntityList collectEntityMappings() {
     auto EntityLen = Vocabulary::getCanonicalSize();
     EntityList Result;
-    Result.reserve(EntityLen);
-
     for (unsigned EntityID = 0; EntityID < EntityLen; ++EntityID)
       Result.push_back(Vocabulary::getStringKey(EntityID).str());
 
@@ -315,23 +316,27 @@ public:
       return {};
 
     auto Emb = Embedder::create(IR2VecEmbeddingKind, F, *Vocab);
-    return Emb ? Emb->getFunctionVector() : Embedding{};
+    if (!Emb) {
+      WithColor::error(errs(), ToolName)
+          << "Failed to create embedder for " << F.getName() << "\n";
+      return {};
+    }
+    return Emb->getFunctionVector();
   }
 
   BBVecList getBBEmbeddings(const Function &F) const {
     assert(Vocab && Vocab->isValid() && "Vocabulary not initialized");
 
-    BBVecList Result;
-
     if (F.isDeclaration())
-      return Result;
+      return {};
 
     auto Emb = Embedder::create(IR2VecEmbeddingKind, F, *Vocab);
     if (!Emb)
-      return Result;
+      return {};
 
+    BBVecList Result;
     for (const BasicBlock &BB : F)
-      Result.push_back({BB.getName().str(), Emb->getBBVector(BB)});
+      Result.push_back({&BB, Emb->getBBVector(BB)});
 
     return Result;
   }
@@ -339,20 +344,17 @@ public:
   InstVecList getInstEmbeddings(const Function &F) const {
     assert(Vocab && Vocab->isValid() && "Vocabulary not initialized");
 
-    InstVecList Result;
-
     if (F.isDeclaration())
-      return Result;
+      return {};
 
     auto Emb = Embedder::create(IR2VecEmbeddingKind, F, *Vocab);
     if (!Emb)
-      return Result;
+      return {};
 
-    for (const Instruction &I : instructions(F)) {
-      std::string InstStr;
-      raw_string_ostream(InstStr) << I;
-      Result.push_back({InstStr, Emb->getInstVector(I)});
-    }
+    InstVecList Result;
+    for (const Instruction &I : instructions(F))
+      Result.push_back({&I, Emb->getInstVector(I)});
+
     return Result;
   }
 
@@ -378,22 +380,21 @@ public:
 
     OS << "Function: " << F.getName() << "\n";
 
-    auto printListLevel = [&](const auto &list, const char *suffix_str) {
-      for (const auto &[name, embedding] : list) {
-        OS << name << suffix_str;
-        embedding.print(OS);
-      }
-    };
-
     switch (Level) {
     case EmbeddingLevel::FunctionLevel:
       getFunctionEmbedding(F).print(OS);
       break;
     case EmbeddingLevel::BasicBlockLevel:
-      printListLevel(getBBEmbeddings(F), ":");
+      for (const auto &[BB, embedding] : getBBEmbeddings(F)) {
+        OS << BB->getName() << ":";
+        embedding.print(OS);
+      }
       break;
     case EmbeddingLevel::InstructionLevel:
-      printListLevel(getInstEmbeddings(F), "");
+      for (const auto &[I, embedding] : getInstEmbeddings(F)) {
+        OS << *I;
+        embedding.print(OS);
+      }
       break;
     }
   }
@@ -430,6 +431,19 @@ Error processModule(Module &M, raw_ostream &OS) {
 } // namespace ir2vec
 
 namespace mir2vec {
+/// Entity mappings: [entity_name]
+using EntityList = std::vector<std::string>;
+
+/// Machine basic block embeddings: [{mbb_ptr, Embedding}]
+using MBBVecList =
+    std::vector<std::pair<const MachineBasicBlock *, ir2vec::Embedding>>;
+
+/// Machine instruction embeddings: [{minstr_ptr, Embedding}]
+using MInstVecList =
+    std::vector<std::pair<const MachineInstr *, ir2vec::Embedding>>;
+
+/// Function embeddings: [Embedding]
+using FuncVecList = std::vector<ir2vec::Embedding>;
 
 /// Relation types for MIR2Vec triplet generation
 enum MIRRelationType {
@@ -499,7 +513,7 @@ public:
 
   /// Get triplets for a single machine function
   /// Returns TripletResult containing MaxRelation and vector of Triplets
-  TripletResult getTriplets(const MachineFunction &MF) const {
+  TripletResult generateTriplets(const MachineFunction &MF) const {
     TripletResult Result;
     Result.MaxRelation = MIRNextRelation;
 
@@ -559,7 +573,7 @@ public:
 
   /// Get triplets for the entire module
   /// Returns TripletResult containing aggregated MaxRelation and all Triplets
-  TripletResult getTriplets(const Module &M) const {
+  TripletResult generateTriplets(const Module &M) const {
     TripletResult Result;
     Result.MaxRelation = MIRNextRelation;
 
@@ -574,7 +588,7 @@ public:
         continue;
       }
 
-      TripletResult FuncResult = getTriplets(*MF);
+      TripletResult FuncResult = generateTriplets(*MF);
       Result.MaxRelation = std::max(Result.MaxRelation, FuncResult.MaxRelation);
       Result.Triplets.insert(Result.Triplets.end(), FuncResult.Triplets.begin(),
                              FuncResult.Triplets.end());
@@ -586,11 +600,10 @@ public:
   /// Generate triplets for the module and write to output stream
   /// Output format: MAX_RELATION=N header followed by relationships
   void generateTriplets(const Module &M, raw_ostream &OS) const {
-    auto Result = getTriplets(M);
+    auto Result = generateTriplets(M);
     OS << "MAX_RELATION=" << Result.MaxRelation << '\n';
-    for (const auto &T : Result.Triplets) {
+    for (const auto &T : Result.Triplets)
       OS << T.Head << '\t' << T.Tail << '\t' << T.Relation << '\n';
-    }
   }
 
   /// Collect entity mappings
@@ -604,8 +617,6 @@ public:
 
     const unsigned EntityCount = Vocab->getCanonicalSize();
     EntityList Result;
-    Result.reserve(EntityCount);
-
     for (unsigned EntityID = 0; EntityID < EntityCount; ++EntityID)
       Result.push_back(Vocab->getStringKey(EntityID));
 
@@ -652,49 +663,49 @@ public:
     }
 
     auto Emb = MIREmbedder::create(MIR2VecKind::Symbolic, MF, *Vocab);
-    return Emb ? Emb->getMFunctionVector() : ir2vec::Embedding{};
+    if (!Emb) {
+      WithColor::error(errs(), ToolName)
+          << "Failed to create embedder for " << MF.getName() << "\n";
+      return {};
+    }
+    return Emb->getMFunctionVector();
   }
 
   /// Get machine basic block embeddings
-  /// Returns BBVecList containing (name, embedding) pairs for all MBBs
-  BBVecList getMBBEmbeddings(MachineFunction &MF) const {
-    BBVecList Result;
-
+  /// Returns MBBVecList containing (name, embedding) pairs for all MBBs
+  MBBVecList getMBBEmbeddings(MachineFunction &MF) const {
     if (!Vocab) {
       WithColor::error(errs(), ToolName) << "Vocabulary not initialized.\n";
-      return Result;
+      return {};
     }
 
     auto Emb = MIREmbedder::create(MIR2VecKind::Symbolic, MF, *Vocab);
     if (!Emb)
-      return Result;
+      return {};
 
+    MBBVecList Result;
     for (const MachineBasicBlock &MBB : MF)
-      Result.push_back({MBB.getName().str(), Emb->getMBBVector(MBB)});
+      Result.push_back({&MBB, Emb->getMBBVector(MBB)});
 
     return Result;
   }
 
   /// Get machine instruction embeddings
-  /// Returns InstVecList containing (instruction_string, embedding) pairs
-  InstVecList getMInstEmbeddings(MachineFunction &MF) const {
-    InstVecList Result;
-
+  /// Returns MInstVecList containing (instruction_string, embedding) pairs
+  MInstVecList getMInstEmbeddings(MachineFunction &MF) const {
     if (!Vocab) {
       WithColor::error(errs(), ToolName) << "Vocabulary not initialized.\n";
-      return Result;
+      return {};
     }
 
     auto Emb = MIREmbedder::create(MIR2VecKind::Symbolic, MF, *Vocab);
     if (!Emb)
-      return Result;
+      return {};
 
+    MInstVecList Result;
     for (const MachineBasicBlock &MBB : MF) {
-      for (const MachineInstr &MI : MBB) {
-        std::string InstStr;
-        raw_string_ostream(InstStr) << MI;
-        Result.push_back({InstStr, Emb->getMInstVector(MI)});
-      }
+      for (const MachineInstr &MI : MBB)
+        Result.push_back({&MI, Emb->getMInstVector(MI)});
     }
 
     return Result;
@@ -709,15 +720,6 @@ public:
 
     OS << "MIR2Vec embeddings for machine function " << MF.getName() << ":\n";
 
-    auto printListLevel = [&](const auto &list, const char *label,
-                              const char *prefix_str, const char *suffix_str) {
-      OS << label << ":\n";
-      for (const auto &[name, embedding] : list) {
-        OS << prefix_str << name << suffix_str;
-        embedding.print(OS);
-      }
-    };
-
     // Generate embeddings based on the specified level
     switch (Level) {
     case FunctionLevel:
@@ -725,10 +727,18 @@ public:
       getMFunctionEmbedding(MF).print(OS);
       break;
     case BasicBlockLevel:
-      printListLevel(getMBBEmbeddings(MF), "Basic block vectors", "MBB ", ": ");
+      OS << "Basic block vectors:\n";
+      for (const auto &[MBB, embedding] : getMBBEmbeddings(MF)) {
+        OS << "MBB " << MBB->getName() << ": ";
+        embedding.print(OS);
+      }
       break;
     case InstructionLevel:
-      printListLevel(getMInstEmbeddings(MF), "Instruction vectors", "", " -> ");
+      OS << "Instruction vectors:\n";
+      for (const auto &[MI, embedding] : getMInstEmbeddings(MF)) {
+        OS << *MI << " -> ";
+        embedding.print(OS);
+      }
       break;
     }
   }
