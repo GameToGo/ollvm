@@ -58,13 +58,13 @@
 #include "llvm/Analysis/IR2Vec.h"
 #include "llvm/IR/BasicBlock.h"
 #include "llvm/IR/Function.h"
+#include "llvm/IR/InstIterator.h"
 #include "llvm/IR/Instructions.h"
 #include "llvm/IR/LLVMContext.h"
 #include "llvm/IR/Module.h"
 #include "llvm/IR/PassInstrumentation.h"
 #include "llvm/IR/PassManager.h"
 #include "llvm/IR/Type.h"
-#include "llvm/IR/InstIterator.h"
 #include "llvm/IRReader/IRReader.h"
 #include "llvm/Support/CommandLine.h"
 #include "llvm/Support/Debug.h"
@@ -225,16 +225,16 @@ public:
         if (HasPrevOpcode) {
           Result.Triplets.push_back({PrevOpcode, Opcode, NextRelation});
           LLVM_DEBUG(dbgs()
-                    << Vocabulary::getVocabKeyForOpcode(PrevOpcode + 1) << '\t'
-                    << Vocabulary::getVocabKeyForOpcode(Opcode + 1) << '\t'
-                    << "Next\n");
+                     << Vocabulary::getVocabKeyForOpcode(PrevOpcode + 1) << '\t'
+                     << Vocabulary::getVocabKeyForOpcode(Opcode + 1) << '\t'
+                     << "Next\n");
         }
 
         Result.Triplets.push_back({Opcode, TypeID, TypeRelation});
         LLVM_DEBUG(
             dbgs() << Vocabulary::getVocabKeyForOpcode(Opcode + 1) << '\t'
-                  << Vocabulary::getVocabKeyForTypeID(I.getType()->getTypeID())
-                  << '\t' << "Type\n");
+                   << Vocabulary::getVocabKeyForTypeID(I.getType()->getTypeID())
+                   << '\t' << "Type\n");
 
         unsigned ArgIndex = 0;
         for (const Use &U : I.operands()) {
@@ -246,7 +246,7 @@ public:
             StringRef OperandStr = Vocabulary::getVocabKeyForOperandKind(
                 Vocabulary::getOperandKind(U.get()));
             dbgs() << Vocabulary::getVocabKeyForOpcode(Opcode + 1) << '\t'
-                  << OperandStr << '\t' << "Arg" << ArgIndex << '\n';
+                   << OperandStr << '\t' << "Arg" << ArgIndex << '\n';
           });
 
           ++ArgIndex;
@@ -272,9 +272,8 @@ public:
     for (const Function &F : M) {
       TripletResult FuncResult = getTriplets(F);
       Result.MaxRelation = std::max(Result.MaxRelation, FuncResult.MaxRelation);
-      Result.Triplets.insert(Result.Triplets.end(),
-                            FuncResult.Triplets.begin(),
-                            FuncResult.Triplets.end());
+      Result.Triplets.insert(Result.Triplets.end(), FuncResult.Triplets.begin(),
+                             FuncResult.Triplets.end());
     }
 
     return Result;
@@ -379,23 +378,23 @@ public:
 
     OS << "Function: " << F.getName() << "\n";
 
-    auto printListLevel = [&](const auto& list, const char* suffix_str) {
-      for (const auto& [name, embedding] : list) {
+    auto printListLevel = [&](const auto &list, const char *suffix_str) {
+      for (const auto &[name, embedding] : list) {
         OS << name << suffix_str;
         embedding.print(OS);
       }
     };
 
     switch (Level) {
-      case EmbeddingLevel::FunctionLevel:
-        getFunctionEmbedding(F).print(OS);
-        break;
-      case EmbeddingLevel::BasicBlockLevel:
-        printListLevel(getBBEmbeddings(F), ":");
-        break;
-      case EmbeddingLevel::InstructionLevel:
-        printListLevel(getInstEmbeddings(F), "");
-        break;
+    case EmbeddingLevel::FunctionLevel:
+      getFunctionEmbedding(F).print(OS);
+      break;
+    case EmbeddingLevel::BasicBlockLevel:
+      printListLevel(getBBEmbeddings(F), ":");
+      break;
+    case EmbeddingLevel::InstructionLevel:
+      printListLevel(getInstEmbeddings(F), "");
+      break;
     }
   }
 };
@@ -497,7 +496,7 @@ public:
         << "No machine functions found to initialize vocabulary\n";
     return false;
   }
-  
+
   /// Get triplets for a single machine function
   /// Returns TripletResult containing MaxRelation and vector of Triplets
   TripletResult getTriplets(const MachineFunction &MF) const {
@@ -547,8 +546,8 @@ public:
 
         // Update MaxRelation if there were operands
         if (ArgIndex > 0)
-          Result.MaxRelation = std::max(Result.MaxRelation, 
-                                       MIRArgRelation + ArgIndex - 1);
+          Result.MaxRelation =
+              std::max(Result.MaxRelation, MIRArgRelation + ArgIndex - 1);
 
         PrevOpcode = OpcodeID;
         HasPrevOpcode = true;
@@ -557,7 +556,7 @@ public:
 
     return Result;
   }
-  
+
   /// Get triplets for the entire module
   /// Returns TripletResult containing aggregated MaxRelation and all Triplets
   TripletResult getTriplets(const Module &M) const {
@@ -577,9 +576,8 @@ public:
 
       TripletResult FuncResult = getTriplets(*MF);
       Result.MaxRelation = std::max(Result.MaxRelation, FuncResult.MaxRelation);
-      Result.Triplets.insert(Result.Triplets.end(),
-                            FuncResult.Triplets.begin(),
-                            FuncResult.Triplets.end());
+      Result.Triplets.insert(Result.Triplets.end(), FuncResult.Triplets.begin(),
+                             FuncResult.Triplets.end());
     }
 
     return Result;
@@ -711,9 +709,10 @@ public:
 
     OS << "MIR2Vec embeddings for machine function " << MF.getName() << ":\n";
 
-    auto printListLevel = [&](const auto& list, const char* label, const char* prefix_str, const char* suffix_str) {
+    auto printListLevel = [&](const auto &list, const char *label,
+                              const char *prefix_str, const char *suffix_str) {
       OS << label << ":\n";
-      for (const auto& [name, embedding] : list) {
+      for (const auto &[name, embedding] : list) {
         OS << prefix_str << name << suffix_str;
         embedding.print(OS);
       }
