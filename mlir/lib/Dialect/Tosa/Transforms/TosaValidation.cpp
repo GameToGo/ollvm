@@ -658,6 +658,7 @@ LogicalResult TosaValidation::levelCheckRanksAndSizes(Operation *op) {
   CHECK_RANKS_AND_SIZES(Dim);
   CHECK_RANKS_AND_SIZES(DivCeilShape);
   CHECK_RANKS_AND_SIZES(DivFloorShape);
+  CHECK_RANKS_AND_SIZES(ModShape);
   CHECK_RANKS_AND_SIZES(MulShape);
   CHECK_RANKS_AND_SIZES(SubShape);
 
