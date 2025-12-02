@@ -982,16 +982,16 @@ def CIR_CmpThreeWayOp : CIR_Op<"cmp3way", [Pure, SameTypeOperands]> {
     ```mlir
     !s32i = !cir.int<s, 32>
 
-    #cmp3way_strong = #cmp3way_info<strong, lt = -1, eq = 0, gt = 1>
-    #cmp3way_partial = #cmp3way_info<strong, lt = -1, eq = 0, gt = 1, unordered = 2>
+    #cmp3way_info_strong_ltn1eq0gt1 = #cmp3way_info<strong, lt = -1, eq = 0, gt = 1>
+    #cmp3way_info_partial_ltn1eq0gt1un2 = #cmp3way_info<strong, lt = -1, eq = 0, gt = 1, unordered = 2>
 
     %0 = cir.const #cir.int<0> : !s32i
     %1 = cir.const #cir.int<1> : !s32i
-    %2 = cir.cmp3way(%0 : !s32i, %1, #cmp3way_strong) : !s8i
+    %2 = cir.cmp3way(%0 : !s32i, %1, #cmp3way_info_strong_ltn1eq0gt1) : !s8i
 
     %3 = cir.const #cir.fp<0.0> : !cir.float
     %4 = cir.const #cir.fp<1.0> : !cir.float
-    %5 = cir.cmp3way(%3 : !cir.float, %4, #cmp3way_partial) : !s8i
+    %5 = cir.cmp3way(%3 : !cir.float, %4, #cmp3way_info_partial_ltn1eq0gt1un2) : !s8i
     ```
   }];
 
