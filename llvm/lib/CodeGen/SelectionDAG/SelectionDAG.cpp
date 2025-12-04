@@ -12130,6 +12130,46 @@ void SelectionDAG::salvageDebugInfo(SDNode &N) {
                  dbgs() << " into " << *DbgExpression << '\n');
       break;
     }
+    case ISD::LOAD: {
+      SDValue N0 = N.getOperand(0);
+      if (const LoadSDNode *LD = dyn_cast<LoadSDNode>(&N)) {
+
+        // Currently, this is written to only work for S|Z EXT.
+        if (LD->getExtensionType() == ISD::NON_EXTLOAD ||
+            LD->getExtensionType() == ISD::EXTLOAD)
+          break;
+
+        // Because we are replacing a load and a s|zext with a load-s|zext
+        // instruction, the dbg_value attached to the load will be of a smaller
+        // bit width, and we have to add a DW_OP_LLVM_fragment to the
+        // DIExpression.
+        unsigned VarBitsTo = LD->getValueSizeInBits(0);
+        unsigned VarBitsFrom = LD->getMemoryVT().getSizeInBits();
+        bool IsSigned = LD->getExtensionType() == ISD::SEXTLOAD;
+
+        // Build a convert expression for the s|z extend.
+        const DIExpression *OldE = DV->getExpression();
+        SmallVector<uint64_t, 8> Ops;
+        dwarf::TypeKind TK =
+            IsSigned ? dwarf::DW_ATE_signed : dwarf::DW_ATE_unsigned;
+        Ops.append({dwarf::DW_OP_LLVM_convert, VarBitsFrom, TK,
+                    dwarf::DW_OP_LLVM_convert, VarBitsTo, TK});
+        auto *NewE = DIExpression::get(OldE->getContext(), Ops);
+
+        // Create a new SDDbgValue that points at the widened node with the
+        // fragment.
+        SDDbgValue *NewDV =
+            getDbgValue(DV->getVariable(), NewE, &N, N0.getResNo(),
+                        DV->isIndirect(), DV->getDebugLoc(), DV->getOrder());
+        ClonedDVs.push_back(NewDV);
+        DV->setIsInvalidated();
+        DV->setIsEmitted();
+        LLVM_DEBUG(dbgs() << "SALVAGE: Rewriting";
+                   N0.getNode()->dumprFull(this);
+                   dbgs() << " into " << *NewE << '\n');
+        break;
+      }
+    }
     }
   }
 
