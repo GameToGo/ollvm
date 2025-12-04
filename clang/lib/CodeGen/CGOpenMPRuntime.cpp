@@ -1808,7 +1808,6 @@ void CGOpenMPRuntime::registerVTableOffloadEntry(llvm::GlobalVariable *VTable,
       VTable->getName());
 
   llvm::GlobalVariable *Addr = VTable;
-  size_t PointerSize = CGM.getDataLayout().getPointerSize();
   SmallString<128> AddrName;
   OMPBuilder.OffloadInfoManager.getTargetRegionEntryFnName(AddrName, EntryInfo);
   AddrName.append("addr");
@@ -1818,7 +1817,7 @@ void CGOpenMPRuntime::registerVTableOffloadEntry(llvm::GlobalVariable *VTable,
         CGM.getModule(), VTable->getType(),
         /*isConstant=*/true, llvm::GlobalValue::ExternalLinkage, VTable,
         AddrName,
-        /*InsertBefore=*/ nullptr, llvm::GlobalValue::NotThreadLocal,
+        /*InsertBefore=*/nullptr, llvm::GlobalValue::NotThreadLocal,
         CGM.getModule().getDataLayout().getDefaultGlobalsAddressSpace());
     Addr->setVisibility(llvm::GlobalValue::ProtectedVisibility);
   }
@@ -1853,7 +1852,7 @@ void CGOpenMPRuntime::emitAndRegisterVTable(CodeGenModule &CGM,
         emitAndRegisterVTable(CGM, BaseDecl, VD);
     }
   }
-};
+}
 
 void CGOpenMPRuntime::registerVTable(const OMPExecutableDirective &D) {
   // Register VTable by scanning through the map clause of OpenMP target region.
@@ -2961,6 +2960,13 @@ void CGOpenMPRuntime::createOffloadEntriesAndInfoMetadata() {
       unsigned DiagID = CGM.getDiags().getCustomDiagID(
           DiagnosticsEngine::Error,
           "Offloading entry for declare target variable is incorrect: the "
+          "address is invalid.");
+      CGM.getDiags().Report(DiagID);
+    } break;
+    case llvm::OpenMPIRBuilder::EMIT_MD_GLOBAL_VAR_INDIRECT_ERROR: {
+      unsigned DiagID = CGM.getDiags().getCustomDiagID(
+          DiagnosticsEngine::Error,
+          "Offloading entry for indirect declare target variable is incorrect: the "
           "address is invalid.");
       CGM.getDiags().Report(DiagID);
     } break;

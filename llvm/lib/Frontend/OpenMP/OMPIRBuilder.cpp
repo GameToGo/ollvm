@@ -10263,7 +10263,7 @@ void OpenMPIRBuilder::createOffloadEntriesAndInfoMetadata(
       if (auto *GV = dyn_cast<GlobalValue>(CE->getAddress()))
         if ((GV->hasLocalLinkage() || GV->hasHiddenVisibility()) &&
             (Flags !=
-                 OffloadEntriesInfoManager::OMPTargetGlobalVarEntryIndirect ||
+                 OffloadEntriesInfoManager::OMPTargetGlobalVarEntryIndirect &&
              Flags != OffloadEntriesInfoManager::
                           OMPTargetGlobalVarEntryIndirectVTable))
           continue;
