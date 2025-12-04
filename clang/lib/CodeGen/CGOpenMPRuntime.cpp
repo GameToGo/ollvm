@@ -1869,13 +1869,12 @@ void CGOpenMPRuntime::registerVTable(const OMPExecutableDirective &D) {
       CXXRecord = VDTy->getAsCXXRecordDecl();
 
     const VarDecl *VD = nullptr;
-    if (auto *DRE = dyn_cast<DeclRefExpr>(E))
+    if (auto *DRE = dyn_cast<DeclRefExpr>(E)) {
       VD = cast<VarDecl>(DRE->getDecl());
-    else if (auto *MRE = dyn_cast<MemberExpr>(E)) {
+    } else if (auto *MRE = dyn_cast<MemberExpr>(E)) {
       if (auto *BaseDRE = dyn_cast<DeclRefExpr>(MRE->getBase())) {
-        if (auto *BaseVD = dyn_cast<VarDecl>(BaseDRE->getDecl())) {
+        if (auto *BaseVD = dyn_cast<VarDecl>(BaseDRE->getDecl()))
           VD = BaseVD;
-        }
       }
     }
     return std::pair<CXXRecordDecl *, const VarDecl *>(CXXRecord, VD);
