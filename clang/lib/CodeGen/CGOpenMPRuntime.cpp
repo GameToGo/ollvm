@@ -2965,9 +2965,9 @@ void CGOpenMPRuntime::createOffloadEntriesAndInfoMetadata() {
     } break;
     case llvm::OpenMPIRBuilder::EMIT_MD_GLOBAL_VAR_INDIRECT_ERROR: {
       unsigned DiagID = CGM.getDiags().getCustomDiagID(
-          DiagnosticsEngine::Error,
-          "Offloading entry for indirect declare target variable is incorrect: the "
-          "address is invalid.");
+          DiagnosticsEngine::Error, "Offloading entry for indirect declare "
+                                    "target variable is incorrect: the "
+                                    "address is invalid.");
       CGM.getDiags().Report(DiagID);
     } break;
     }
