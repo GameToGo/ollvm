@@ -2890,8 +2890,7 @@ bool LoopVectorizationCostModel::isPredicatedInst(Instruction *I) const {
     return !Legal->isInvariant(RHS) ||
            (!Legal->isInvariant(LHS) &&
             (!isa<ConstantInt>(RHS) ||
-             (isa<ConstantInt>(RHS) &&
-              cast<ConstantInt>(RHS)->getValue().isAllOnes())));
+             (isa<ConstantInt>(RHS) && cast<ConstantInt>(RHS)->isMinusOne())));
   }
   }
 }
