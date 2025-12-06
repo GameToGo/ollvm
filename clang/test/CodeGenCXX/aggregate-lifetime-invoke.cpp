@@ -15,23 +15,20 @@ void test() {
 
   // CHECK: call void @llvm.lifetime.start.p0(ptr{{.*}} %[[AGG1]])
   // CHECK: invoke void @func_that_throws(ptr{{.*}} %[[AGG1]])
-  // CHECK-NEXT: to label %[[CONT1:.*]] unwind label %[[LPAD1:.*]]
 
-  // CHECK: [[CONT1]]:
+  // CHECK: [[CONT1:.*]]:
+  // CHECK-NEXT: call void @llvm.lifetime.end.p0(ptr{{.*}} %[[AGG1]])
   // CHECK-NEXT: call void @llvm.lifetime.start.p0(ptr{{.*}} %[[AGG2]])
   // CHECK: invoke void @func_that_throws(ptr{{.*}} %[[AGG2]])
-  // CHECK-NEXT: to label %[[CONT2:.*]] unwind label %[[LPAD2:.*]]
 
-  // CHECK: [[CONT2]]:
-  // CHECK-DAG: call void @llvm.lifetime.end.p0(ptr{{.*}} %[[AGG2]])
-  // CHECK-DAG: call void @llvm.lifetime.end.p0(ptr{{.*}} %[[AGG1]])
-  // CHECK: br label %[[TRY_CONT:.*]]
+  // CHECK: [[CONT2:.*]]:
+  // CHECK-NEXT: call void @llvm.lifetime.end.p0(ptr{{.*}} %[[AGG2]])
 
-  // CHECK: [[LPAD1]]:
+  // CHECK: [[LPAD1:lpad.*]]:
   // CHECK: landingpad
   // CHECK: br label %[[EHCLEANUP:.*]]
 
-  // CHECK: [[LPAD2]]:
+  // CHECK: [[LPAD2:lpad.*]]:
   // CHECK: landingpad
   // CHECK: call void @llvm.lifetime.end.p0(ptr{{.*}} %[[AGG2]])
   // CHECK: br label %[[EHCLEANUP]]
