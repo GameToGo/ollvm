@@ -48,7 +48,7 @@ constexpr void test_all_constraints() {
   test_constraints<5>();
 }
 
-constexpr void test_zero_case() {
+static constexpr void test_zero_case() {
   // N == 0 is a special case that always results in an empty range
   int buffer[8] = {1, 2, 3, 4, 5, 6, 7, 8};
 

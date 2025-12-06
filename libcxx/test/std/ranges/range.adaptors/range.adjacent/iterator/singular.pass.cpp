@@ -9,7 +9,7 @@
 // UNSUPPORTED: c++03, c++11, c++14, c++17, c++20
 // UNSUPPORTED: no-exceptions
 
-// If the invocation of any non-const member function of `iterator` exits via an
+// [range.adjacent.iterator#2] If the invocation of any non-const member function of `iterator` exits via an
 // exception, the iterator acquires a singular value.
 
 #include <ranges>
@@ -64,10 +64,11 @@ void test() {
     } catch (int e) {
       assert(e == 5);
     }
+    // destroy the iterator
   }
 
   {
-    // adjacent_view iterator should be able to be assigned after member function throws
+    // adjacent_view iterator should be assignable after member function throws
     auto v  = ThrowOnIncrementView{buffer} | std::views::adjacent<N>;
     auto it = v.begin();
     ++it;

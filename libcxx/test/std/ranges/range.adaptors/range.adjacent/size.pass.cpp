@@ -41,68 +41,55 @@ struct StrangeSizeView : std::ranges::view_base {
   constexpr auto size() const { return 6; }
 };
 
-// Test with different values of N for a sized view
 template <std::size_t N>
-constexpr void test_sized_view() {
-  std::ranges::adjacent_view<View, N> v(View(8));
-  static_assert(std::ranges::sized_range<decltype(v)>);
-  static_assert(std::ranges::sized_range<const decltype(v)>);
-
-  auto expected_size = 8 - (N - 1);
-  assert(v.size() == expected_size);
-  assert(std::as_const(v).size() == expected_size);
-}
-
-// Test with different values of N for a non-const sized view
-template <std::size_t N>
-constexpr void test_nonconst_sized() {
-  std::ranges::adjacent_view<SizedNonConst, N> v(SizedNonConst(5));
-  static_assert(std::ranges::sized_range<decltype(v)>);
-  static_assert(!std::ranges::sized_range<const decltype(v)>);
-
-  auto expected_size = 5 - (N - 1);
-  assert(v.size() == expected_size);
-}
-
-// Test with different values of N for a view with different const/non-const sizes
-template <std::size_t N>
-constexpr void test_strange_size() {
-  std::ranges::adjacent_view<StrangeSizeView, N> v(StrangeSizeView{});
-  static_assert(std::ranges::sized_range<decltype(v)>);
-  static_assert(std::ranges::sized_range<const decltype(v)>);
-
-  assert(v.size() == 5 - (N - 1));
-  assert(std::as_const(v).size() == 6 - (N - 1));
-}
-
-template <std::size_t N>
-constexpr void test_empty_range() {
-  std::ranges::adjacent_view<View, N> v(View(0));
-  static_assert(std::ranges::sized_range<decltype(v)>);
-  static_assert(std::ranges::sized_range<const decltype(v)>);
-
-  assert(v.size() == 0);
-  assert(std::as_const(v).size() == 0);
-}
-
-template <std::size_t N>
-constexpr void test_N_greater_than_size() {
-  if constexpr (N > 2) {
-    std::ranges::adjacent_view<View, N> v(View(2));
+constexpr void test() {
+  {
+    // Test with different values of N for a sized view
+    std::ranges::adjacent_view<View, N> v(View(8));
     static_assert(std::ranges::sized_range<decltype(v)>);
     static_assert(std::ranges::sized_range<const decltype(v)>);
+
+    auto expected_size = 8 - (N - 1);
+    assert(v.size() == expected_size);
+    assert(std::as_const(v).size() == expected_size);
+  }
+  {
+    // Test with different values of N for a non-const sized view
+    std::ranges::adjacent_view<SizedNonConst, N> v(SizedNonConst(5));
+    static_assert(std::ranges::sized_range<decltype(v)>);
+    static_assert(!std::ranges::sized_range<const decltype(v)>);
+
+    auto expected_size = 5 - (N - 1);
+    assert(v.size() == expected_size);
+  }
+  {
+    // Test with different values of N for a view with different const/non-const sizes
+    std::ranges::adjacent_view<StrangeSizeView, N> v(StrangeSizeView{});
+    static_assert(std::ranges::sized_range<decltype(v)>);
+    static_assert(std::ranges::sized_range<const decltype(v)>);
+
+    assert(v.size() == 5 - (N - 1));
+    assert(std::as_const(v).size() == 6 - (N - 1));
+  }
+  {
+    // empty range
+    std::ranges::adjacent_view<View, N> v(View(0));
+    static_assert(std::ranges::sized_range<decltype(v)>);
+    static_assert(std::ranges::sized_range<const decltype(v)>);
+
     assert(v.size() == 0);
     assert(std::as_const(v).size() == 0);
   }
-}
-
-template <std::size_t N>
-constexpr void test() {
-  test_sized_view<N>();
-  test_nonconst_sized<N>();
-  test_strange_size<N>();
-  test_empty_range<N>();
-  test_N_greater_than_size<N>();
+  {
+    // N greater than range size
+    if constexpr (N > 2) {
+      std::ranges::adjacent_view<View, N> v(View(2));
+      static_assert(std::ranges::sized_range<decltype(v)>);
+      static_assert(std::ranges::sized_range<const decltype(v)>);
+      assert(v.size() == 0);
+      assert(std::as_const(v).size() == 0);
+    }
+  }
 }
 
 constexpr bool test() {

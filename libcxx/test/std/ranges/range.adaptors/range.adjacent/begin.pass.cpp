@@ -92,25 +92,20 @@ constexpr void test_one() {
 }
 
 template <std::size_t N>
-constexpr void test_simple() {
-  test_one<SimpleCommon, N>();
-
-  using View = std::ranges::adjacent_view<SimpleCommon, N>;
-  static_assert(std::is_same_v<std::ranges::iterator_t<View>, std::ranges::iterator_t<const View>>);
-}
-
-template <std::size_t N>
-constexpr void test_non_simple() {
-  test_one<NonSimpleCommon, N>();
-
-  using View = std::ranges::adjacent_view<NonSimpleCommon, N>;
-  static_assert(!std::is_same_v<std::ranges::iterator_t<View>, std::ranges::iterator_t<const View>>);
-}
-
-template <std::size_t N>
 constexpr void test() {
-  test_simple<N>();
-  test_non_simple<N>();
+  {
+    // Test with simple view
+    test_one<SimpleCommon, N>();
+    using View = std::ranges::adjacent_view<SimpleCommon, N>;
+    static_assert(std::is_same_v<std::ranges::iterator_t<View>, std::ranges::iterator_t<const View>>);
+  }
+
+  {
+    // Test with non-simple view
+    test_one<NonSimpleCommon, N>();
+    using View = std::ranges::adjacent_view<NonSimpleCommon, N>;
+    static_assert(!std::is_same_v<std::ranges::iterator_t<View>, std::ranges::iterator_t<const View>>);
+  }
 
   // Test with view that doesn't support const begin()
   using ViewWithNoConstBegin = std::ranges::adjacent_view<NoConstBeginView, N>;

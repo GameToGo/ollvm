@@ -93,75 +93,67 @@ constexpr void test_decrement_back() {
 }
 
 template <std::size_t N>
-constexpr void test_simple_common_types() {
-  using NonConstView = std::ranges::adjacent_view<SimpleCommon, N>;
-  using ConstView    = const NonConstView;
-
-  static_assert(std::ranges::common_range<NonConstView>);
-  static_assert(std::ranges::common_range<ConstView>);
-  static_assert(std::is_same_v<std::ranges::sentinel_t<NonConstView>, std::ranges::sentinel_t<ConstView>>);
-
-  test_one<SimpleCommon, N>();
-  test_decrement_back<SimpleCommon, N>();
-}
-
-template <std::size_t N>
-constexpr void test_simple_non_common_types() {
-  using NonConstView = std::ranges::adjacent_view<SimpleNonCommon, N>;
-  using ConstView    = const NonConstView;
-
-  static_assert(!std::ranges::common_range<NonConstView>);
-  static_assert(!std::ranges::common_range<ConstView>);
-  static_assert(std::is_same_v<std::ranges::sentinel_t<NonConstView>, std::ranges::sentinel_t<ConstView>>);
-
-  test_one<SimpleNonCommon, N>();
-}
-
-template <std::size_t N>
-constexpr void test_non_simple_common_types() {
-  using NonConstView = std::ranges::adjacent_view<NonSimpleCommon, N>;
-  using ConstView    = const NonConstView;
-
-  static_assert(std::ranges::common_range<NonConstView>);
-  static_assert(std::ranges::common_range<ConstView>);
-  static_assert(!std::is_same_v<std::ranges::sentinel_t<NonConstView>, std::ranges::sentinel_t<ConstView>>);
-
-  test_one<NonSimpleCommon, N>();
-  test_decrement_back<NonSimpleCommon, N>();
-}
-
-template <std::size_t N>
-constexpr void test_non_simple_non_common_types() {
-  using NonConstView = std::ranges::adjacent_view<NonSimpleNonCommon, N>;
-  using ConstView    = const NonConstView;
-
-  static_assert(!std::ranges::common_range<NonConstView>);
-  static_assert(!std::ranges::common_range<ConstView>);
-  static_assert(!std::is_same_v<std::ranges::sentinel_t<NonConstView>, std::ranges::sentinel_t<ConstView>>);
-
-  test_one<NonSimpleNonCommon, N>();
-}
-
-template <std::size_t N>
-constexpr void test_forward_only() {
-  using NonConstView = std::ranges::adjacent_view<NonSimpleForwardSizedNonCommon, N>;
-  using ConstView    = const NonConstView;
-
-  static_assert(!std::ranges::common_range<NonConstView>);
-  static_assert(!std::ranges::common_range<ConstView>);
-  static_assert(!std::is_same_v<std::ranges::sentinel_t<NonConstView>, std::ranges::sentinel_t<ConstView>>);
-
-  test_one<NonSimpleForwardSizedNonCommon, N>();
-  test_one<ForwardSizedView, N>();
-}
-
-template <std::size_t N>
 constexpr void test() {
-  test_simple_common_types<N>();
-  test_simple_non_common_types<N>();
-  test_non_simple_common_types<N>();
-  test_non_simple_non_common_types<N>();
-  test_forward_only<N>();
+  {
+    // simple common
+    using NonConstView = std::ranges::adjacent_view<SimpleCommon, N>;
+    using ConstView    = const NonConstView;
+
+    static_assert(std::ranges::common_range<NonConstView>);
+    static_assert(std::ranges::common_range<ConstView>);
+    static_assert(std::is_same_v<std::ranges::sentinel_t<NonConstView>, std::ranges::sentinel_t<ConstView>>);
+
+    test_one<SimpleCommon, N>();
+    test_decrement_back<SimpleCommon, N>();
+  }
+  {
+    // simple non common
+
+    using NonConstView = std::ranges::adjacent_view<SimpleNonCommon, N>;
+    using ConstView    = const NonConstView;
+
+    static_assert(!std::ranges::common_range<NonConstView>);
+    static_assert(!std::ranges::common_range<ConstView>);
+    static_assert(std::is_same_v<std::ranges::sentinel_t<NonConstView>, std::ranges::sentinel_t<ConstView>>);
+
+    test_one<SimpleNonCommon, N>();
+  }
+
+  {
+    // non simple common
+    using NonConstView = std::ranges::adjacent_view<NonSimpleCommon, N>;
+    using ConstView    = const NonConstView;
+
+    static_assert(std::ranges::common_range<NonConstView>);
+    static_assert(std::ranges::common_range<ConstView>);
+    static_assert(!std::is_same_v<std::ranges::sentinel_t<NonConstView>, std::ranges::sentinel_t<ConstView>>);
+
+    test_one<NonSimpleCommon, N>();
+    test_decrement_back<NonSimpleCommon, N>();
+  }
+  {
+    // non simple non common
+    using NonConstView = std::ranges::adjacent_view<NonSimpleNonCommon, N>;
+    using ConstView    = const NonConstView;
+
+    static_assert(!std::ranges::common_range<NonConstView>);
+    static_assert(!std::ranges::common_range<ConstView>);
+    static_assert(!std::is_same_v<std::ranges::sentinel_t<NonConstView>, std::ranges::sentinel_t<ConstView>>);
+
+    test_one<NonSimpleNonCommon, N>();
+  }
+  {
+    // forward only
+    using NonConstView = std::ranges::adjacent_view<NonSimpleForwardSizedNonCommon, N>;
+    using ConstView    = const NonConstView;
+
+    static_assert(!std::ranges::common_range<NonConstView>);
+    static_assert(!std::ranges::common_range<ConstView>);
+    static_assert(!std::is_same_v<std::ranges::sentinel_t<NonConstView>, std::ranges::sentinel_t<ConstView>>);
+
+    test_one<NonSimpleForwardSizedNonCommon, N>();
+    test_one<ForwardSizedView, N>();
+  }
 }
 
 constexpr bool test() {

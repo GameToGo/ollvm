@@ -16,7 +16,7 @@
 #include "../../range_adaptor_types.h"
 
 struct PODIter {
-  int i; // deliberately uninitialised
+  int i; // deliberately uninitialised because we're testing that default ctor of the iterator zero initialises the underlying iterators
 
   using iterator_category = std::random_access_iterator_tag;
   using value_type        = int;

@@ -42,7 +42,7 @@ struct MoveAwareView : std::ranges::view_base {
 };
 
 template <class View, std::size_t N>
-constexpr void constructorTest(auto&& buffer) {
+constexpr void constructor_test(auto&& buffer) {
   std::ranges::adjacent_view<View, N> v{View{buffer}};
   auto tuple = *v.begin();
   assert(std::get<0>(tuple) == buffer[0]);
@@ -66,22 +66,22 @@ constexpr void test() {
 
   // forward
   {
-    constructorTest<ForwardSizedView, N>(buffer);
+    constructor_test<ForwardSizedView, N>(buffer);
   }
 
   // bidi
   {
-    constructorTest<BidiCommonView, N>(buffer);
+    constructor_test<BidiCommonView, N>(buffer);
   }
 
   // random_access
   {
-    constructorTest<SizedRandomAccessView, N>(buffer);
+    constructor_test<SizedRandomAccessView, N>(buffer);
   }
 
   // contiguous
   {
-    constructorTest<ContiguousCommonView, N>(buffer);
+    constructor_test<ContiguousCommonView, N>(buffer);
   }
 }
 

@@ -28,6 +28,14 @@ constexpr void test() {
     assert(it[0] == *it);
     assert(it[2] == *(it + 2));
     assert(&std::get<0>(it[2]) == &buffer[2]);
+    if constexpr (N >= 2)
+      assert(&std::get<1>(it[2]) == &buffer[3]);
+    if constexpr (N >= 3)
+      assert(&std::get<2>(it[2]) == &buffer[4]);
+    if constexpr (N >= 4)
+      assert(&std::get<3>(it[2]) == &buffer[5]);
+    if constexpr (N >= 5)
+      assert(&std::get<4>(it[2]) == &buffer[6]);
 
     static_assert(std::is_same_v<decltype(it[0]), expectedTupleType<N, int&>>);
   }
@@ -39,6 +47,14 @@ constexpr void test() {
     assert(it[0] == *it);
     assert(it[2] == *(it + 2));
     assert(&std::get<0>(it[0]) == &buffer[0]);
+    if constexpr (N >= 2)
+      assert(&std::get<1>(it[0]) == &buffer[1]);
+    if constexpr (N >= 3)
+      assert(&std::get<2>(it[0]) == &buffer[2]);
+    if constexpr (N >= 4)
+      assert(&std::get<3>(it[0]) == &buffer[3]);
+    if constexpr (N >= 5)
+      assert(&std::get<4>(it[0]) == &buffer[4]);  
 
     static_assert(std::is_same_v<decltype(it[0]), expectedTupleType<N, int&>>);
   }

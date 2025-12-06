@@ -191,7 +191,7 @@ public:
 
   _LIBCPP_HIDE_FROM_ABI __iterator() = default;
   _LIBCPP_HIDE_FROM_ABI constexpr __iterator(__iterator<!_Const> __i)
-    requires _Const && convertible_to<iterator_t<_View>, iterator_t<_Base>>
+    requires _Const && convertible_to<iterator_t<_View>, iterator_t<const _View>>
       : __iterator(std::move(__i), make_index_sequence<_Np>{}) {}
 
   _LIBCPP_HIDE_FROM_ABI constexpr auto operator*() const {

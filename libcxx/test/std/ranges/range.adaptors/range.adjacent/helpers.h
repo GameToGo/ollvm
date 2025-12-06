@@ -11,7 +11,9 @@
 
 #include <tuple>
 
-// intentionally not using meta programming for the expected tuple types
+// We intentionally don't use metaprogramming to define the expected tuple types
+// because otherwise the test code would be basically the same as the source code
+// we're trying to test.
 
 template <std::size_t N, class T>
 struct ExpectedTupleType;
