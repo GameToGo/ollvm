@@ -54,7 +54,7 @@ constexpr void test() {
     if constexpr (N >= 4)
       assert(&std::get<3>(it[0]) == &buffer[3]);
     if constexpr (N >= 5)
-      assert(&std::get<4>(it[0]) == &buffer[4]);  
+      assert(&std::get<4>(it[0]) == &buffer[4]);
 
     static_assert(std::is_same_v<decltype(it[0]), expectedTupleType<N, int&>>);
   }
