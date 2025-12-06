@@ -169,6 +169,34 @@ void BitcastOp::getCanonicalizationPatterns(RewritePatternSet &results,
   results.add<MergeComplexBitcast, MergeArithBitcast>(context);
 }
 
+struct FoldComplexDivWithNaN final : OpRewritePattern<complex::DivOp> {
+  using OpRewritePattern<complex::DivOp>::OpRewritePattern;
+
+  LogicalResult matchAndRewrite(complex::DivOp op,
+                                PatternRewriter &rewriter) const override {
+    if (auto constant = op->getOperand(0).getDefiningOp<ConstantOp>()) {
+      mlir::ArrayAttr arrayAttr = constant.getValue();
+      if (!arrayAttr || arrayAttr.size() != 2)
+        return failure();
+
+      APFloat real = cast<FloatAttr>(arrayAttr[0]).getValue();
+      APFloat imag = cast<FloatAttr>(arrayAttr[1]).getValue();
+      if (real.isNaN() || imag.isNaN()) {
+        Attribute nanValue = real.isNaN() ? arrayAttr[0] : arrayAttr[1];
+        rewriter.replaceOpWithNewOp<complex::ConstantOp>(
+            op, op.getType(), rewriter.getArrayAttr({nanValue, nanValue}));
+        return success();
+      }
+    }
+    return failure();
+  };
+};
+
+void DivOp::getCanonicalizationPatterns(RewritePatternSet &results,
+                                        MLIRContext *context) {
+  results.add<FoldComplexDivWithNaN>(context);
+}
+
 //===----------------------------------------------------------------------===//
 // CreateOp
 //===----------------------------------------------------------------------===//
@@ -374,21 +402,30 @@ OpFoldResult MulOp::fold(FoldAdaptor adaptor) {
 
 OpFoldResult DivOp::fold(FoldAdaptor adaptor) {
   auto rhs = adaptor.getRhs();
-  if (!rhs)
+  auto lhs = adaptor.getLhs();
+  if (!rhs || !lhs)
     return {};
 
-  ArrayAttr arrayAttr = dyn_cast<ArrayAttr>(rhs);
-  if (!arrayAttr || arrayAttr.size() != 2)
+  ArrayAttr rhsArrayAttr = dyn_cast<ArrayAttr>(rhs);
+  if (!rhsArrayAttr || rhsArrayAttr.size() != 2)
     return {};
 
-  APFloat real = cast<FloatAttr>(arrayAttr[0]).getValue();
-  APFloat imag = cast<FloatAttr>(arrayAttr[1]).getValue();
+  ArrayAttr lhsArrayAttr = dyn_cast<ArrayAttr>(lhs);
+  if (!lhsArrayAttr || lhsArrayAttr.size() != 2)
+    return {};
 
-  if (!imag.isZero())
+  APFloat rhsImag = cast<FloatAttr>(rhsArrayAttr[1]).getValue();
+  if (!rhsImag.isZero())
+    return {};
+
+  APFloat lhsReal = cast<FloatAttr>(lhsArrayAttr[0]).getValue();
+  APFloat lhsImag = cast<FloatAttr>(lhsArrayAttr[1]).getValue();
+  if (lhsReal.isNaN() || lhsImag.isNaN())
     return {};
 
   // complex.div(a, complex.constant<1.0, 0.0>) -> a
-  if (real == APFloat(real.getSemantics(), 1))
+  APFloat rhsReal = cast<FloatAttr>(rhsArrayAttr[0]).getValue();
+  if (rhsReal == APFloat(rhsReal.getSemantics(), 1))
     return getLhs();
 
   return {};
