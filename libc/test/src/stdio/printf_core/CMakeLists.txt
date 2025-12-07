@@ -1,3 +1,8 @@
+set(printf_test_flags "")
+if(${LIBC_TARGET_OS} STREQUAL "windows" OR WIN32)
+  list(APPEND printf_test_flags "-DLIBC_COPT_PRINTF_DISABLE_WIDE")
+endif()
+
 add_libc_unittest(
   parser_test
   SUITE
@@ -6,7 +11,10 @@ add_libc_unittest(
     parser_test.cpp
   LINK_LIBRARIES
     LibcPrintfHelpers
+  COMPILE_OPTIONS
+    ${printf_test_flags}
   DEPENDS
+    libc.hdr.types.wchar_t
     libc.src.stdio.printf_core.parser
     libc.src.stdio.printf_core.core_structs
     libc.src.__support.CPP.string_view
@@ -19,6 +27,8 @@ add_libc_unittest(
     libc_stdio_unittests
   SRCS
     writer_test.cpp
+  COMPILE_OPTIONS
+    ${printf_test_flags}
   DEPENDS
     libc.src.stdio.printf_core.writer
     libc.src.string.memory_utils.inline_memcpy
@@ -31,6 +41,8 @@ add_libc_unittest(
     libc_stdio_unittests
   SRCS
     converter_test.cpp
+  COMPILE_OPTIONS
+    ${printf_test_flags}
   DEPENDS
     libc.src.stdio.printf_core.converter
     libc.src.stdio.printf_core.writer

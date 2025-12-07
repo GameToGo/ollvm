@@ -6,6 +6,8 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include "hdr/types/wchar_t.h"
+#include "hdr/wchar_macros.h"
 #include "src/stdio/snprintf.h"
 
 #include "test/UnitTest/ErrnoCheckingTest.h"
@@ -74,3 +76,55 @@ TEST(LlvmLibcSNPrintfTest, CharsWrittenOverflow) {
   EXPECT_LT(written, 0);
   ASSERT_ERRNO_FAILURE();
 }
+
+#ifndef LIBC_COPT_PRINTF_DISABLE_WIDE
+TEST(LlvmLibcSNPrintfTest, WideCharConversion) {
+  char buff[16];
+  int written;
+
+  written = LIBC_NAMESPACE::snprintf(buff, sizeof(buff), "%lc",
+                                     static_cast<wchar_t>(L'€'));
+  EXPECT_EQ(written, 3);
+  ASSERT_STREQ(buff, "€");
+}
+
+TEST(LlvmLibcSNPrintfTest, WideCharConversionLeftJustified) {
+  char buff[16];
+  int written;
+
+  written = LIBC_NAMESPACE::snprintf(buff, sizeof(buff), "%-4lc",
+                                     static_cast<wchar_t>(L'€'));
+  EXPECT_EQ(written, 6);
+  ASSERT_STREQ(buff, "€   ");
+}
+
+TEST(LlvmLibcSNPrintfTest, WideCharConversionRightJustified) {
+  char buff[16];
+  int written;
+
+  written = LIBC_NAMESPACE::snprintf(buff, sizeof(buff), "%4lc",
+                                     static_cast<wchar_t>(L'€'));
+  EXPECT_EQ(written, 6);
+  ASSERT_STREQ(buff, "   €");
+}
+
+TEST(LlvmLibcSNPrintfTest, WideCharWEOFConversion) {
+  char buff[16];
+  int written;
+
+  written = LIBC_NAMESPACE::snprintf(buff, sizeof(buff), "%lc",
+                                     static_cast<wchar_t>(WEOF));
+  EXPECT_EQ(written, -1);
+  ASSERT_ERRNO_FAILURE();
+}
+
+TEST(LlvmLibcSNPrintfTest, WideCharInvalidConversion) {
+  char buff[16];
+  int written;
+
+  written = LIBC_NAMESPACE::snprintf(buff, sizeof(buff), "%lc",
+                                     static_cast<wchar_t>(0x12ffff));
+  EXPECT_EQ(written, -1);
+  ASSERT_ERRNO_FAILURE();
+}
+#endif // LIBC_COPT_PRINTF_DISABLE_WIDE
