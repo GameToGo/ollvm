@@ -181,7 +181,7 @@ class adjacent_view<_View, _Np>::__iterator {
   }
 
   template <class _Tp, size_t... _Is>
-  static auto __repeat_tuple_helper(index_sequence<_Is...>) -> tuple<decltype((_Is, std::declval<_Tp (*)()>()()))...>;
+  static auto __repeat_tuple_helper(index_sequence<_Is...>) -> tuple<decltype(std::declval<_Tp (*)(size_t)>()(_Is))...>;
 
 public:
   using iterator_category = input_iterator_tag;
