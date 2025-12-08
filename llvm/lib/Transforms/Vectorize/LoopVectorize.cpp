@@ -2886,11 +2886,13 @@ bool LoopVectorizationCostModel::isPredicatedInst(Instruction *I) const {
     auto *LHS = I->getOperand(0);
     auto *RHS = I->getOperand(1);
     // If RHS is loop-invariant, signed-division overflow is possible
-    // when RHS == −1 or when it isn’t a known constant.
+    // when LHS can be INT_MIN.
+    ScalarEvolution &SE = *PSE.getSE();
+    IntegerType *LHSTy = dyn_cast<IntegerType>(LHS->getType());
+    llvm::ConstantRange LHSRange = SE.getSignedRange(SE.getSCEV(LHS));
+    llvm::APInt Min = llvm::APInt::getSignedMinValue(LHSTy->getBitWidth());
     return !Legal->isInvariant(RHS) ||
-           (!Legal->isInvariant(LHS) &&
-            (!isa<ConstantInt>(RHS) ||
-             (isa<ConstantInt>(RHS) && cast<ConstantInt>(RHS)->isMinusOne())));
+           (!Legal->isInvariant(LHS) && LHSRange.contains(Min));
   }
   }
 }
