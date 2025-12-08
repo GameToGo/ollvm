@@ -25,6 +25,9 @@
 #  include "emplace_constructible.h"
 #  include "container_test_types.h"
 #endif
+#ifndef TEST_HAS_NO_EXCEPTIONS
+#  include "../common.h"
+#endif
 
 template <class C, class Iterator, class A>
 TEST_CONSTEXPR_CXX20 void test(Iterator first, Iterator last, const A& a) {
@@ -213,12 +216,30 @@ TEST_CONSTEXPR_CXX20 bool test() {
   return true;
 }
 
+void test_cons_leak() {
+  // Test whether __construct_at_end leaks when exception
+#ifndef TEST_HAS_NO_EXCEPTIONS
+#  if TEST_STD_VER >= 11
+  leak_throw_context ctx(4);
+  std::allocator<leak_throw_t> alloc;
+  try {
+    std::vector<leak_throw_t> v1(2);
+    std::vector<leak_throw_t> v2(v1.begin(), v1.end(), alloc);
+  } catch (int) {
+  }
+  check_new_delete_called();
+#  endif
+#endif
+}
+
 int main(int, char**) {
   test();
 #if TEST_STD_VER > 17
   static_assert(test());
 #endif
   test_ctor_under_alloc();
+
+  test_cons_leak();
 
   return 0;
 }

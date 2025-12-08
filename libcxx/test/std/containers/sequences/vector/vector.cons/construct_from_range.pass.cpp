@@ -17,6 +17,9 @@
 #include "../../from_range_sequence_containers.h"
 #include "asan_testing.h"
 #include "test_macros.h"
+#ifndef TEST_HAS_NO_EXCEPTIONS
+#  include "../common.h"
+#endif
 
 constexpr bool test() {
   for_all_iterators_and_allocators<int>([]<class Iter, class Sent, class Alloc>() {
@@ -46,6 +49,21 @@ void test_counted_istream_view() {
 }
 #endif
 
+void test_cons_leak() {
+  // Test whether __construct_at_end leaks when exception
+#ifndef TEST_HAS_NO_EXCEPTIONS
+#  if TEST_STD_VER >= 11
+  leak_throw_context ctx(4);
+  try {
+    std::vector<leak_throw_t> r(2);
+    std::vector<leak_throw_t> v(std::from_range, std::views::counted(r.begin(), 2));
+  } catch (int) {
+  }
+  check_new_delete_called();
+#  endif
+#endif
+}
+
 int main(int, char**) {
   static_assert(test_constraints<std::vector, int, double>());
   test();
@@ -58,6 +76,8 @@ int main(int, char**) {
 #ifndef TEST_HAS_NO_LOCALIZATION
   test_counted_istream_view();
 #endif
+
+  test_cons_leak();
 
   return 0;
 }

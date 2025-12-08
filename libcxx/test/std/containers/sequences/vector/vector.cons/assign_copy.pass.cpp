@@ -16,6 +16,9 @@
 #include "test_allocator.h"
 #include "min_allocator.h"
 #include "allocators.h"
+#ifndef TEST_HAS_NO_EXCEPTIONS
+#  include "../common.h"
+#endif
 
 TEST_CONSTEXPR_CXX20 bool tests() {
   {
@@ -90,10 +93,31 @@ TEST_CONSTEXPR_CXX20 bool tests() {
   return true;
 }
 
+void test_assign_initializer_exception_leak() {
+  // Test whether __construct_at_end leaks when exception
+
+#ifndef TEST_HAS_NO_EXCEPTIONS
+#  if TEST_STD_VER >= 11
+  {
+    leak_throw_context ctx(5);
+    std::vector<leak_throw_t> v;
+    try {
+      leak_throw_t e;
+      v = {e, e};
+    } catch (int) {
+    }
+    CHECK_NEW_DELETE_DIFF(1);
+  }
+  check_new_delete_called();
+#  endif
+#endif
+}
+
 int main(int, char**) {
   tests();
 #if TEST_STD_VER > 17
   static_assert(tests());
 #endif
+  test_assign_initializer_exception_leak();
   return 0;
 }

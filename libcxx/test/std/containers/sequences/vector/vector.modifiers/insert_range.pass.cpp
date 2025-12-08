@@ -18,6 +18,9 @@
 #include "../../insert_range_sequence_containers.h"
 #include "asan_testing.h"
 #include "test_macros.h"
+#ifndef TEST_HAS_NO_EXCEPTIONS
+#  include "../common.h"
+#endif
 
 // Tested cases:
 // - different kinds of insertions (inserting an {empty/one-element/mid-sized/long range} into an
@@ -93,6 +96,24 @@ void test_counted_istream_view() {
 }
 #endif
 
+void test_insert_range_exception_leak() {
+  // Test whether __construct_at_end leaks when exception
+#ifndef TEST_HAS_NO_EXCEPTIONS
+#  if TEST_STD_VER >= 11
+  {
+    leak_throw_context ctx(3);
+    std::vector<leak_throw_t> v;
+    try {
+      std::vector<leak_throw_t> data(2);
+      v.insert_range(v.begin(), data);
+    } catch (int) {
+    }
+    check_new_delete_called();
+  }
+#  endif
+#endif
+}
+
 int main(int, char**) {
   test();
   static_assert(test());
@@ -105,6 +126,8 @@ int main(int, char**) {
 #ifndef TEST_HAS_NO_LOCALIZATION
   test_counted_istream_view();
 #endif
+
+  test_insert_range_exception_leak();
 
   return 0;
 }

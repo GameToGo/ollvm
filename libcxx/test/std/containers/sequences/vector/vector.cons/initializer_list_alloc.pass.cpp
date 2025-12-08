@@ -19,6 +19,9 @@
 #include "test_allocator.h"
 #include "min_allocator.h"
 #include "asan_testing.h"
+#ifndef TEST_HAS_NO_EXCEPTIONS
+#  include "../common.h"
+#endif
 
 TEST_CONSTEXPR_CXX20 bool tests() {
   {
@@ -67,10 +70,29 @@ TEST_CONSTEXPR_CXX20 bool tests() {
   return true;
 }
 
+void test_cons_exception_leak() {
+  // Test whether __construct_at_end leaks when exception
+#ifndef TEST_HAS_NO_EXCEPTIONS
+#  if TEST_STD_VER >= 11
+  {
+    leak_throw_context ctx(6);
+    std::allocator<leak_throw_t> alloc;
+    try {
+      leak_throw_t e;
+      std::vector<leak_throw_t> v({e, e, e}, alloc);
+    } catch (int) {
+    }
+    check_new_delete_called();
+  }
+#  endif
+#endif
+}
+
 int main(int, char**) {
   tests();
 #if TEST_STD_VER > 17
   static_assert(tests());
 #endif
+  test_cons_exception_leak();
   return 0;
 }

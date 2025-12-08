@@ -18,6 +18,9 @@
 #include "../../insert_range_sequence_containers.h"
 #include "asan_testing.h"
 #include "test_macros.h"
+#ifndef TEST_HAS_NO_EXCEPTIONS
+#  include "../common.h"
+#endif
 
 // Tested cases:
 // - different kinds of assignments (assigning an {empty/one-element/mid-sized/long range} to an
@@ -86,6 +89,25 @@ void test_counted_istream_view() {
 }
 #endif
 
+void test_assign_range_exception_leak() {
+  // Test whether __construct_at_end leaks when exception
+#ifndef TEST_HAS_NO_EXCEPTIONS
+#  if TEST_STD_VER >= 11
+  {
+    leak_throw_context ctx(5);
+    std::vector<leak_throw_t> v;
+    try {
+      std::vector<leak_throw_t> r(3);
+      v.assign_range(r);
+    } catch (int) {
+    }
+    CHECK_NEW_DELETE_DIFF(1);
+  }
+  check_new_delete_called();
+#  endif
+#endif
+}
+
 int main(int, char**) {
   test();
   static_assert(test());
@@ -96,6 +118,8 @@ int main(int, char**) {
 #ifndef TEST_HAS_NO_LOCALIZATION
   test_counted_istream_view();
 #endif
+
+  test_assign_range_exception_leak();
 
   return 0;
 }
