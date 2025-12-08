@@ -1837,21 +1837,21 @@ void CGOpenMPRuntime::emitAndRegisterVTable(CodeGenModule &CGM,
       !CGM.getOpenMPRuntime().VTableDeclMap.contains(CXXRecord)) {
     auto Res = CGM.getOpenMPRuntime().VTableDeclMap.try_emplace(CXXRecord, VD);
     if (Res.second) {
-    CGM.EmitVTable(CXXRecord);
-    CodeGenVTables VTables = CGM.getVTables();
-    llvm::GlobalVariable *VTablesAddr = VTables.GetAddrOfVTable(CXXRecord);
-    if (VTablesAddr)
-      CGM.getOpenMPRuntime().registerVTableOffloadEntry(VTablesAddr, VD);
-    // Emit VTable for all the fields containing dynamic CXXRecord
-    for (const FieldDecl *Field : CXXRecord->fields()) {
-      if (CXXRecordDecl *RecordDecl = Field->getType()->getAsCXXRecordDecl())
-        emitAndRegisterVTable(CGM, RecordDecl, VD);
-    }
-    // Emit VTable for all dynamic parent class
-    for (CXXBaseSpecifier &Base : CXXRecord->bases()) {
-      if (CXXRecordDecl *BaseDecl = Base.getType()->getAsCXXRecordDecl())
-        emitAndRegisterVTable(CGM, BaseDecl, VD);
-    }
+      CGM.EmitVTable(CXXRecord);
+      CodeGenVTables VTables = CGM.getVTables();
+      llvm::GlobalVariable *VTablesAddr = VTables.GetAddrOfVTable(CXXRecord);
+      if (VTablesAddr)
+        CGM.getOpenMPRuntime().registerVTableOffloadEntry(VTablesAddr, VD);
+      // Emit VTable for all the fields containing dynamic CXXRecord
+      for (const FieldDecl *Field : CXXRecord->fields()) {
+        if (CXXRecordDecl *RecordDecl = Field->getType()->getAsCXXRecordDecl())
+          emitAndRegisterVTable(CGM, RecordDecl, VD);
+      }
+      // Emit VTable for all dynamic parent class
+      for (CXXBaseSpecifier &Base : CXXRecord->bases()) {
+        if (CXXRecordDecl *BaseDecl = Base.getType()->getAsCXXRecordDecl())
+          emitAndRegisterVTable(CGM, BaseDecl, VD);
+      }
     }
   }
 }
