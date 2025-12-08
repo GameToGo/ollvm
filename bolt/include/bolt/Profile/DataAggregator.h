@@ -178,9 +178,9 @@ private:
   /// Process info for spawned processes
   PerfProcessInfo BuildIDProcessInfo = {PerfProcessType::BUILDIDS};
   PerfProcessInfo MainEventsPPI = {PerfProcessType::MAIN_EVENTS};
-  PerfProcessInfo MemEventsPPI  = {PerfProcessType::MEN_EVENTS};
+  PerfProcessInfo MemEventsPPI = {PerfProcessType::MEN_EVENTS};
   PerfProcessInfo MMapEventsPPI = {PerfProcessType::MMAP_EVENTS};
-  PerfProcessInfo TaskEventsPPI  = {PerfProcessType::TASK_EVENTS};
+  PerfProcessInfo TaskEventsPPI = {PerfProcessType::TASK_EVENTS};
 
   /// Kernel VM starts at fixed based address
   /// https://www.kernel.org/doc/Documentation/x86/x86_64/mm.txt
@@ -471,9 +471,9 @@ private:
   ///
   /// We process the special header of the pre-parsed profile first to
   /// determine an offset/length pairs for each events.
-  /// Later based on these information we open only a slice of the pre-parsed file
-  /// which belongs to the required event.
-  /// After the preparation parsePerfData function is invoked.
+  /// Later based on these information we open only a slice of the pre-parsed
+  /// file which belongs to the required event. After the preparation
+  /// parsePerfData function is invoked.
   void parsePerfTextData(BinaryContext &BC);
 
   /// Parse the header of the perf text file.

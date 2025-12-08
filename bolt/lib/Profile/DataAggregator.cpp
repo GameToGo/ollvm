@@ -121,11 +121,11 @@ cl::opt<bool> ReadPreAggregated(
     "pa", cl::desc("skip perf and read data from a pre-aggregated file format"),
     cl::cat(AggregatorCategory));
 
-cl::opt<bool>
-    ReadPerfTextData("perf-text-data",
-                   cl::desc("skip perf event collection by reading a "
-                            "pre-parsed perf-script output in a textual format"),
-                   cl::Hidden, cl::cat(AggregatorCategory));
+cl::opt<bool> ReadPerfTextData(
+    "perf-text-data",
+    cl::desc("skip perf event collection by reading a "
+             "pre-parsed perf-script output in a textual format"),
+    cl::Hidden, cl::cat(AggregatorCategory));
 
 cl::opt<bool> GeneratePerfTextProfile(
     "generate-perf-text-data",
@@ -447,7 +447,7 @@ std::error_code DataAggregator::parsePerfTextFileHeader() {
       return make_error_code(llvm::errc::io_error);
     }
 
-   if (LengthStr.getAsInteger(10, Length)) {
+    if (LengthStr.getAsInteger(10, Length)) {
       reportError("corrupted decimal number");
       Diag << "Found: " << LengthStr << "in" << HeaderLine << "\n";
       return make_error_code(llvm::errc::io_error);
@@ -490,7 +490,6 @@ void DataAggregator::parsePerfTextData(BinaryContext &BC) {
 
   parsePerfData(BC);
 }
-
 
 void DataAggregator::generatePerfTextData() {
   std::error_code EC;
@@ -573,7 +572,8 @@ int DataAggregator::prepareToParse(StringRef Name, PerfProcessInfo &Process,
       ErrorOr<std::unique_ptr<MemoryBuffer>> MB =
           MemoryBuffer::getFileSlice(Filename, Process.Length, Process.Offset);
       if (std::error_code EC = MB.getError()) {
-        errs() << "Cannot open " << Process.Type << ": " << EC.message() << "\n";
+        errs() << "Cannot open " << Process.Type << ": " << EC.message()
+               << "\n";
         exit(1);
       }
 
@@ -584,13 +584,11 @@ int DataAggregator::prepareToParse(StringRef Name, PerfProcessInfo &Process,
       return 0;
     }
 
-    errs() << "PERF2BOLT: missing pre-parsed data for " << Process.Type
-           << "\n";
+    errs() << "PERF2BOLT: missing pre-parsed data for " << Process.Type << "\n";
     errs() << "PERF2BOLT: please check whether your input file was generated "
-                "with --generate-perf-text-data option. \n";
+              "with --generate-perf-text-data option. \n";
     exit(1);
   }
-
 
   std::string Error;
   outs() << "PERF2BOLT: waiting for perf " << Name
