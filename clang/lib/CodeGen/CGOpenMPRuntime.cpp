@@ -1835,7 +1835,8 @@ void CGOpenMPRuntime::emitAndRegisterVTable(CodeGenModule &CGM,
   // CXXRecordDecl.
   if (CXXRecord && CXXRecord->isDynamicClass() &&
       !CGM.getOpenMPRuntime().VTableDeclMap.contains(CXXRecord)) {
-    CGM.getOpenMPRuntime().VTableDeclMap.try_emplace(CXXRecord, VD);
+    auto Res = CGM.getOpenMPRuntime().VTableDeclMap.try_emplace(CXXRecord, VD);
+    if (Res.second) {
     CGM.EmitVTable(CXXRecord);
     CodeGenVTables VTables = CGM.getVTables();
     llvm::GlobalVariable *VTablesAddr = VTables.GetAddrOfVTable(CXXRecord);
@@ -1850,6 +1851,7 @@ void CGOpenMPRuntime::emitAndRegisterVTable(CodeGenModule &CGM,
     for (CXXBaseSpecifier &Base : CXXRecord->bases()) {
       if (CXXRecordDecl *BaseDecl = Base.getType()->getAsCXXRecordDecl())
         emitAndRegisterVTable(CGM, BaseDecl, VD);
+    }
     }
   }
 }
