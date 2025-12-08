@@ -137,6 +137,11 @@ if(LIBC_CONF_PRINTF_DISABLE_STRERROR)
   list(APPEND sprintf_test_copts "-DLIBC_COPT_PRINTF_DISABLE_STRERROR")
 endif()
 
+set(snprintf_test_flags "")
+if(${LIBC_TARGET_OS} STREQUAL "windows" OR WIN32)
+  list(APPEND snprintf_test_flags "-DLIBC_COPT_PRINTF_DISABLE_WIDE")
+endif()
+
 add_fp_unittest(
   sprintf_test
   UNIT_TEST_ONLY
@@ -158,7 +163,11 @@ add_libc_test(
     libc_stdio_unittests
   SRCS
     snprintf_test.cpp
+  COMPILE_OPTIONS
+    ${snprintf_test_flags}
   DEPENDS
+    libc.hdr.types.wchar_t
+    libc.hdr.wchar_macros
     libc.src.stdio.snprintf
 )
 

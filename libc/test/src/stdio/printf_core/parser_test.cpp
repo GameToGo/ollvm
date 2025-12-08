@@ -6,6 +6,7 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include "hdr/types/wchar_t.h"
 #include "src/__support/CPP/bit.h"
 #include "src/__support/CPP/string_view.h"
 #include "src/__support/arg_list.h"
@@ -366,6 +367,24 @@ TEST(LlvmLibcPrintfParserTest,
   expected.conv_val_raw =
       static_cast<LIBC_NAMESPACE::fputil::FPBits<double>::StorageType>(arg3);
   expected.conv_name = 'd';
+
+  ASSERT_PFORMAT_EQ(expected, format_arr[0]);
+}
+
+TEST(LlvmLibcPrintfParserTest, EvalOneArgWithWideCharacter) {
+  LIBC_NAMESPACE::printf_core::FormatSection format_arr[2];
+  const char *str = "%lc";
+  wchar_t arg1 = L'€';
+  evaluate(format_arr, str, arg1);
+
+  LIBC_NAMESPACE::printf_core::FormatSection expected;
+  expected.has_conv = true;
+
+  expected.raw_string = {str, 3};
+  expected.length_modifier = LIBC_NAMESPACE::printf_core::LengthModifier::l;
+  expected.conv_val_raw =
+      static_cast<LIBC_NAMESPACE::fputil::FPBits<double>::StorageType>(arg1);
+  expected.conv_name = 'c';
 
   ASSERT_PFORMAT_EQ(expected, format_arr[0]);
 }
