@@ -152,31 +152,25 @@ static cl::opt<EmbeddingLevel>
           cl::init(FunctionLevel), cl::sub(EmbeddingsSubCmd),
           cl::cat(CommonCategory));
 
+/// Represents a single knowledge graph triplet (Head, Relation, Tail)
+/// where indices reference entities in an EntityList
 struct Triplet {
-  unsigned Head;
-  unsigned Tail;
-  unsigned Relation;
+  unsigned Head = 0;     ///< Index of the head entity in the entity list
+  unsigned Tail = 0;     ///< Index of the tail entity in the entity list
+  unsigned Relation = 0; ///< Relation type (see RelationType enum)
 };
 
+/// Result structure containing all generated triplets and metadata
 struct TripletResult {
-  unsigned MaxRelation;
-  std::vector<Triplet> Triplets;
+  unsigned MaxRelation =
+      0; ///< Highest relation index used (for ArgRelation + N)
+  std::vector<Triplet> Triplets; ///< Collection of all generated triplets
 };
 
-namespace ir2vec {
 /// Entity mappings: [entity_name]
 using EntityList = std::vector<std::string>;
 
-/// Basic block embeddings: [{bb_ptr, Embedding}]
-using BBVecList = std::vector<std::pair<const BasicBlock *, ir2vec::Embedding>>;
-
-/// Instruction embeddings: [{instruction_ptr, Embedding}]
-using InstVecList =
-    std::vector<std::pair<const Instruction *, ir2vec::Embedding>>;
-
-/// Function embeddings: [Embedding]
-using FuncVecList = std::vector<ir2vec::Embedding>;
-
+namespace ir2vec {
 /// Relation types for triplet generation
 enum RelationType {
   TypeRelation = 0, ///< Instruction to type relationship
@@ -206,6 +200,8 @@ public:
     return Vocab->isValid();
   }
 
+  /// Generate triplets for a single function
+  /// Returns the maximum relation ID used in this function
   TripletResult generateTriplets(const Function &F) const {
     if (F.isDeclaration())
       return {};
@@ -267,13 +263,12 @@ public:
     return Result;
   }
 
+  /// Get triplets for the entire module
   TripletResult generateTriplets() const {
     TripletResult Result;
     Result.MaxRelation = NextRelation;
 
-    for (const Function &F : M) {
-      if (F.isDeclaration())
-        continue;
+    for (const Function &F : M.getFunctionDefs()) {
       TripletResult FuncResult = generateTriplets(F);
       Result.MaxRelation = std::max(Result.MaxRelation, FuncResult.MaxRelation);
       Result.Triplets.insert(Result.Triplets.end(), FuncResult.Triplets.begin(),
@@ -283,7 +278,7 @@ public:
     return Result;
   }
 
-  /// Generate triplets for the module
+  /// Collect triplets for the module and dump output to stream
   /// Output format: MAX_RELATION=N header followed by relationships
   void generateTriplets(raw_ostream &OS) const {
     auto Result = generateTriplets();
@@ -292,6 +287,8 @@ public:
       OS << T.Head << '\t' << T.Tail << '\t' << T.Relation << '\n';
   }
 
+  /// Generate entity mappings for the entire vocabulary
+  /// Returns EntityList containing all entity strings
   static EntityList collectEntityMappings() {
     auto EntityLen = Vocabulary::getCanonicalSize();
     EntityList Result;
@@ -309,52 +306,26 @@ public:
       OS << Entities[EntityID] << '\t' << EntityID << '\n';
   }
 
-  ir2vec::Embedding getFunctionEmbedding(const Function &F) const {
-    assert(Vocab && Vocab->isValid() && "Vocabulary not initialized");
-
-    if (F.isDeclaration())
-      return {};
-
-    auto Emb = Embedder::create(IR2VecEmbeddingKind, F, *Vocab);
-    if (!Emb) {
-      WithColor::error(errs(), ToolName)
-          << "Failed to create embedder for " << F.getName() << "\n";
-      return {};
-    }
-    return Emb->getFunctionVector();
+  /// Get function-level embedding using provided embedder
+  ir2vec::Embedding getFunctionEmbedding(const Embedder &Emb) const {
+    return Emb.getFunctionVector();
   }
 
-  BBVecList getBBEmbeddings(const Function &F) const {
-    assert(Vocab && Vocab->isValid() && "Vocabulary not initialized");
-
-    if (F.isDeclaration())
-      return {};
-
-    auto Emb = Embedder::create(IR2VecEmbeddingKind, F, *Vocab);
-    if (!Emb)
-      return {};
-
-    BBVecList Result;
+  /// Get basic block embeddings for the given function
+  BBEmbeddingsMap getBBEmbeddings(const Function &F,
+                                  const Embedder &Emb) const {
+    BBEmbeddingsMap Result;
     for (const BasicBlock &BB : F)
-      Result.push_back({&BB, Emb->getBBVector(BB)});
-
+      Result.try_emplace(&BB, Emb.getBBVector(BB));
     return Result;
   }
 
-  InstVecList getInstEmbeddings(const Function &F) const {
-    assert(Vocab && Vocab->isValid() && "Vocabulary not initialized");
-
-    if (F.isDeclaration())
-      return {};
-
-    auto Emb = Embedder::create(IR2VecEmbeddingKind, F, *Vocab);
-    if (!Emb)
-      return {};
-
-    InstVecList Result;
+  /// Get instruction embeddings using provided embedder
+  InstEmbeddingsMap getInstEmbeddings(const Function &F,
+                                      const Embedder &Emb) const {
+    InstEmbeddingsMap Result;
     for (const Instruction &I : instructions(F))
-      Result.push_back({&I, Emb->getInstVector(I)});
-
+      Result.try_emplace(&I, Emb.getInstVector(I));
     return Result;
   }
 
@@ -366,15 +337,28 @@ public:
       return;
     }
 
-    for (const Function &F : M)
+    for (const Function &F : M.getFunctionDefs())
       generateEmbeddings(F, OS);
   }
 
   /// Generate embeddings for a single function
   void generateEmbeddings(const Function &F, raw_ostream &OS) const {
-    assert(Vocab && Vocab->isValid() && "Vocabulary not initialized");
+    if (!Vocab || !Vocab->isValid()) {
+      WithColor::error(errs(), ToolName)
+          << "Vocabulary is not valid. IR2VecTool not initialized.\n";
+      return;
+    }
+
     if (F.isDeclaration()) {
       OS << "Function " << F.getName() << " is a declaration, skipping.\n";
+      return;
+    }
+
+    // Create embedder once for the function
+    auto Emb = Embedder::create(IR2VecEmbeddingKind, F, *Vocab);
+    if (!Emb) {
+      WithColor::error(errs(), ToolName)
+          << "Failed to create embedder for " << F.getName() << "\n";
       return;
     }
 
@@ -382,24 +366,33 @@ public:
 
     switch (Level) {
     case EmbeddingLevel::FunctionLevel:
-      getFunctionEmbedding(F).print(OS);
+      getFunctionEmbedding(*Emb).print(OS);
       break;
-    case EmbeddingLevel::BasicBlockLevel:
-      for (const auto &[BB, embedding] : getBBEmbeddings(F)) {
-        OS << BB->getName() << ":";
-        embedding.print(OS);
+    case EmbeddingLevel::BasicBlockLevel: {
+      const auto EmbMap = getBBEmbeddings(F, *Emb);
+      for (const BasicBlock &BB : F) {
+        if (auto It = EmbMap.find(&BB); It != EmbMap.end()) {
+          OS << BB.getName() << ":";
+          It->second.print(OS);
+        }
       }
       break;
-    case EmbeddingLevel::InstructionLevel:
-      for (const auto &[I, embedding] : getInstEmbeddings(F)) {
-        OS << *I;
-        embedding.print(OS);
+    }
+    case EmbeddingLevel::InstructionLevel: {
+      const auto EmbMap = getInstEmbeddings(F, *Emb);
+      for (const Instruction &I : instructions(F)) {
+        if (auto It = EmbMap.find(&I); It != EmbMap.end()) {
+          OS << I;
+          It->second.print(OS);
+        }
       }
       break;
+    }
     }
   }
 };
 
+/// Process the module and generate output based on selected subcommand
 Error processModule(Module &M, raw_ostream &OS) {
   IR2VecTool Tool(M);
 
@@ -431,20 +424,6 @@ Error processModule(Module &M, raw_ostream &OS) {
 } // namespace ir2vec
 
 namespace mir2vec {
-/// Entity mappings: [entity_name]
-using EntityList = std::vector<std::string>;
-
-/// Machine basic block embeddings: [{mbb_ptr, Embedding}]
-using MBBVecList =
-    std::vector<std::pair<const MachineBasicBlock *, ir2vec::Embedding>>;
-
-/// Machine instruction embeddings: [{minstr_ptr, Embedding}]
-using MInstVecList =
-    std::vector<std::pair<const MachineInstr *, ir2vec::Embedding>>;
-
-/// Function embeddings: [Embedding]
-using FuncVecList = std::vector<ir2vec::Embedding>;
-
 /// Relation types for MIR2Vec triplet generation
 enum MIRRelationType {
   MIRNextRelation = 0, ///< Sequential instruction relationship
@@ -577,10 +556,7 @@ public:
     TripletResult Result;
     Result.MaxRelation = MIRNextRelation;
 
-    for (const Function &F : M) {
-      if (F.isDeclaration())
-        continue;
-
+    for (const Function &F : M.getFunctionDefs()) {
       MachineFunction *MF = MMI.getMachineFunction(F);
       if (!MF) {
         WithColor::warning(errs(), ToolName)
@@ -606,8 +582,7 @@ public:
       OS << T.Head << '\t' << T.Tail << '\t' << T.Relation << '\n';
   }
 
-  /// Collect entity mappings
-  /// Returns EntityList containing all entity strings
+  /// Generate entity mappings for the entire vocabulary
   EntityList collectEntityMappings() const {
     if (!Vocab) {
       WithColor::error(errs(), ToolName)
@@ -642,7 +617,6 @@ public:
     }
 
     for (const Function &F : M.getFunctionDefs()) {
-
       MachineFunction *MF = MMI.getMachineFunction(F);
       if (!MF) {
         WithColor::warning(errs(), ToolName)
@@ -656,58 +630,31 @@ public:
 
   /// Get machine function embedding
   /// Returns Embedding for the entire machine function
-  ir2vec::Embedding getMFunctionEmbedding(MachineFunction &MF) const {
-    if (!Vocab) {
-      WithColor::error(errs(), ToolName) << "Vocabulary not initialized.\n";
-      return {};
-    }
-
-    auto Emb = MIREmbedder::create(MIR2VecKind::Symbolic, MF, *Vocab);
-    if (!Emb) {
-      WithColor::error(errs(), ToolName)
-          << "Failed to create embedder for " << MF.getName() << "\n";
-      return {};
-    }
-    return Emb->getMFunctionVector();
+  ir2vec::Embedding getMFunctionEmbedding(const MIREmbedder &Emb) const {
+    return Emb.getMFunctionVector();
   }
 
-  /// Get machine basic block embeddings
-  /// Returns MBBVecList containing (name, embedding) pairs for all MBBs
-  MBBVecList getMBBEmbeddings(MachineFunction &MF) const {
-    if (!Vocab) {
-      WithColor::error(errs(), ToolName) << "Vocabulary not initialized.\n";
-      return {};
-    }
-
-    auto Emb = MIREmbedder::create(MIR2VecKind::Symbolic, MF, *Vocab);
-    if (!Emb)
-      return {};
-
-    MBBVecList Result;
+  /// Get machine basic block embeddings using provided embedder
+  /// Returns MachineBlockEmbeddingsMap containing MBB pointer to embedding
+  /// mappings
+  MachineBlockEmbeddingsMap getMBBEmbeddings(MachineFunction &MF,
+                                             const MIREmbedder &Emb) const {
+    MachineBlockEmbeddingsMap Result;
     for (const MachineBasicBlock &MBB : MF)
-      Result.push_back({&MBB, Emb->getMBBVector(MBB)});
-
+      Result.try_emplace(&MBB, Emb.getMBBVector(MBB));
     return Result;
   }
 
-  /// Get machine instruction embeddings
-  /// Returns MInstVecList containing (instruction_string, embedding) pairs
-  MInstVecList getMInstEmbeddings(MachineFunction &MF) const {
-    if (!Vocab) {
-      WithColor::error(errs(), ToolName) << "Vocabulary not initialized.\n";
-      return {};
-    }
-
-    auto Emb = MIREmbedder::create(MIR2VecKind::Symbolic, MF, *Vocab);
-    if (!Emb)
-      return {};
-
-    MInstVecList Result;
+  /// Get machine instruction embeddings using provided embedder
+  /// Returns MachineInstEmbeddingsMap containing MI pointer to embedding
+  /// mappings
+  MachineInstEmbeddingsMap getMInstEmbeddings(MachineFunction &MF,
+                                              const MIREmbedder &Emb) const {
+    MachineInstEmbeddingsMap Result;
     for (const MachineBasicBlock &MBB : MF) {
       for (const MachineInstr &MI : MBB)
-        Result.push_back({&MI, Emb->getMInstVector(MI)});
+        Result.try_emplace(&MI, Emb.getMInstVector(MI));
     }
-
     return Result;
   }
 
@@ -718,31 +665,50 @@ public:
       return;
     }
 
+    // Create embedder once for the machine function
+    auto Emb = MIREmbedder::create(MIR2VecKind::Symbolic, MF, *Vocab);
+    if (!Emb) {
+      WithColor::error(errs(), ToolName)
+          << "Failed to create embedder for " << MF.getName() << "\n";
+      return;
+    }
+
     OS << "MIR2Vec embeddings for machine function " << MF.getName() << ":\n";
 
     // Generate embeddings based on the specified level
     switch (Level) {
     case FunctionLevel:
       OS << "Function vector: ";
-      getMFunctionEmbedding(MF).print(OS);
+      getMFunctionEmbedding(*Emb).print(OS);
       break;
-    case BasicBlockLevel:
+    case BasicBlockLevel: {
       OS << "Basic block vectors:\n";
-      for (const auto &[MBB, embedding] : getMBBEmbeddings(MF)) {
-        OS << "MBB " << MBB->getName() << ": ";
-        embedding.print(OS);
-      }
-      break;
-    case InstructionLevel:
-      OS << "Instruction vectors:\n";
-      for (const auto &[MI, embedding] : getMInstEmbeddings(MF)) {
-        OS << *MI << " -> ";
-        embedding.print(OS);
+      const auto MBBEmbMap = getMBBEmbeddings(MF, *Emb);
+      for (const MachineBasicBlock &MBB : MF) {
+        if (auto It = MBBEmbMap.find(&MBB); It != MBBEmbMap.end()) {
+          OS << "MBB " << MBB.getName() << ": ";
+          It->second.print(OS);
+        }
       }
       break;
     }
+    case InstructionLevel: {
+      OS << "Instruction vectors:\n";
+      const auto MInstEmbMap = getMInstEmbeddings(MF, *Emb);
+      for (const MachineBasicBlock &MBB : MF) {
+        for (const MachineInstr &MI : MBB) {
+          if (auto It = MInstEmbMap.find(&MI); It != MInstEmbMap.end()) {
+            OS << MI << " -> ";
+            It->second.print(OS);
+          }
+        }
+      }
+      break;
+    }
+    }
   }
 
+  /// Get the MIR vocabulary instance
   const MIRVocabulary *getVocabulary() const { return Vocab.get(); }
 };
 
