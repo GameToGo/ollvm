@@ -63,16 +63,9 @@ class SystemZPreRASchedStrategy : public GenericScheduler {
   // likely benefit from latency reduction.
   bool HasDataSequences;
 
-  // Before pulling down a load to its user (to close the live range), check
-  // the liveness of the use operands.
+  // Return true if the instruction defines a register while all use operands
+  // are already live.
   bool isSchedLowCand(const SUnit *SU, ScheduleDAGMILive *DAG) const;
-
-  // Compute the effect on register liveness by scheduling C next. An
-  // instruction that defines a live register without causing any other
-  // register to become live reduces liveness, while a store of a non-live
-  // register would increase it.
-  int computeSULivenessScore(SchedCandidate &C, ScheduleDAGMILive *DAG,
-                             SchedBoundary *Zone) const;
 
   // Return true if the scheduled latency should be minimized.
   bool shouldReduceLatency(SchedBoundary *Zone) const;

@@ -30,24 +30,24 @@ define <8 x half> @fun0(<8 x half> %Op) {
 ; NOVEC-NEXT:    .cfi_offset %f13, -208
 ; NOVEC-NEXT:    .cfi_offset %f14, -216
 ; NOVEC-NEXT:    .cfi_offset %f15, -224
-; NOVEC-NEXT:    lgr %r13, %r2
 ; NOVEC-NEXT:    lgh %r0, 390(%r15)
 ; NOVEC-NEXT:    lgh %r1, 414(%r15)
+; NOVEC-NEXT:    lgr %r13, %r2
 ; NOVEC-NEXT:    lgh %r2, 406(%r15)
 ; NOVEC-NEXT:    lgh %r3, 398(%r15)
-; NOVEC-NEXT:    sllg %r1, %r1, 48
-; NOVEC-NEXT:    sllg %r2, %r2, 48
 ; NOVEC-NEXT:    sllg %r0, %r0, 48
-; NOVEC-NEXT:    sllg %r3, %r3, 48
+; NOVEC-NEXT:    sllg %r1, %r1, 48
+; NOVEC-NEXT:    ler %f14, %f0
+; NOVEC-NEXT:    ldgr %f15, %r1
+; NOVEC-NEXT:    sllg %r1, %r2, 48
+; NOVEC-NEXT:    ldgr %f0, %r0
+; NOVEC-NEXT:    # kill: def $f0h killed $f0h killed $f0d
+; NOVEC-NEXT:    sllg %r0, %r3, 48
 ; NOVEC-NEXT:    ler %f9, %f6
 ; NOVEC-NEXT:    ler %f11, %f4
 ; NOVEC-NEXT:    ler %f12, %f2
-; NOVEC-NEXT:    ler %f14, %f0
-; NOVEC-NEXT:    ldgr %f0, %r0
-; NOVEC-NEXT:    # kill: def $f0h killed $f0h killed $f0d
-; NOVEC-NEXT:    ldgr %f15, %r1
-; NOVEC-NEXT:    ldgr %f13, %r2
-; NOVEC-NEXT:    ldgr %f10, %r3
+; NOVEC-NEXT:    ldgr %f13, %r1
+; NOVEC-NEXT:    ldgr %f10, %r0
 ; NOVEC-NEXT:    brasl %r14, __extendhfsf2@PLT
 ; NOVEC-NEXT:    aebr %f0, %f0
 ; NOVEC-NEXT:    brasl %r14, __truncsfhf2@PLT
@@ -485,31 +485,31 @@ define void @fun4(ptr %Src, ptr %Dst) {
 ; NOVEC-NEXT:    .cfi_offset %r15, -40
 ; NOVEC-NEXT:    aghi %r15, -208
 ; NOVEC-NEXT:    .cfi_def_cfa_offset 368
+; NOVEC-NEXT:    lgh %r5, 8(%r2)
+; NOVEC-NEXT:    sllg %r5, %r5, 48
+; NOVEC-NEXT:    ldgr %f0, %r5
+; NOVEC-NEXT:    lgh %r5, 10(%r2)
+; NOVEC-NEXT:    sllg %r5, %r5, 48
 ; NOVEC-NEXT:    lgr %r13, %r3
 ; NOVEC-NEXT:    lgh %r0, 0(%r2)
 ; NOVEC-NEXT:    lgh %r1, 2(%r2)
 ; NOVEC-NEXT:    lgh %r3, 4(%r2)
 ; NOVEC-NEXT:    lgh %r4, 6(%r2)
-; NOVEC-NEXT:    lgh %r5, 8(%r2)
-; NOVEC-NEXT:    lgh %r14, 10(%r2)
-; NOVEC-NEXT:    lgh %r12, 12(%r2)
+; NOVEC-NEXT:    ldgr %f1, %r5
+; NOVEC-NEXT:    lgh %r5, 12(%r2)
 ; NOVEC-NEXT:    lgh %r2, 14(%r2)
 ; NOVEC-NEXT:    sllg %r2, %r2, 48
-; NOVEC-NEXT:    ldgr %f0, %r2
-; NOVEC-NEXT:    lgdr %r2, %f0
-; NOVEC-NEXT:    sllg %r12, %r12, 48
-; NOVEC-NEXT:    srlg %r2, %r2, 48
-; NOVEC-NEXT:    ldgr %f0, %r12
-; NOVEC-NEXT:    sth %r2, 190(%r15)
-; NOVEC-NEXT:    lgdr %r2, %f0
-; NOVEC-NEXT:    sllg %r14, %r14, 48
-; NOVEC-NEXT:    srlg %r2, %r2, 48
-; NOVEC-NEXT:    ldgr %f0, %r14
-; NOVEC-NEXT:    sth %r2, 182(%r15)
-; NOVEC-NEXT:    lgdr %r2, %f0
+; NOVEC-NEXT:    ldgr %f3, %r2
+; NOVEC-NEXT:    lgdr %r2, %f3
 ; NOVEC-NEXT:    sllg %r5, %r5, 48
+; NOVEC-NEXT:    ldgr %f2, %r5
 ; NOVEC-NEXT:    srlg %r2, %r2, 48
-; NOVEC-NEXT:    ldgr %f0, %r5
+; NOVEC-NEXT:    sth %r2, 190(%r15)
+; NOVEC-NEXT:    lgdr %r2, %f2
+; NOVEC-NEXT:    srlg %r2, %r2, 48
+; NOVEC-NEXT:    sth %r2, 182(%r15)
+; NOVEC-NEXT:    lgdr %r2, %f1
+; NOVEC-NEXT:    srlg %r2, %r2, 48
 ; NOVEC-NEXT:    sth %r2, 174(%r15)
 ; NOVEC-NEXT:    lgdr %r2, %f0
 ; NOVEC-NEXT:    srlg %r2, %r2, 48
@@ -528,20 +528,18 @@ define void @fun4(ptr %Src, ptr %Dst) {
 ; NOVEC-NEXT:    ldgr %f6, %r4
 ; NOVEC-NEXT:    # kill: def $f6h killed $f6h killed $f6d
 ; NOVEC-NEXT:    brasl %r14, foo@PLT
-; NOVEC-NEXT:    lgh %r14, 206(%r15)
-; NOVEC-NEXT:    sllg %r14, %r14, 48
-; NOVEC-NEXT:    ldgr %f0, %r14
-; NOVEC-NEXT:    lgh %r12, 204(%r15)
+; NOVEC-NEXT:    lgh %r12, 206(%r15)
+; NOVEC-NEXT:    lgh %r14, 204(%r15)
 ; NOVEC-NEXT:    lgh %r5, 202(%r15)
-; NOVEC-NEXT:    lgdr %r14, %f0
 ; NOVEC-NEXT:    lgh %r4, 200(%r15)
 ; NOVEC-NEXT:    lgh %r3, 198(%r15)
 ; NOVEC-NEXT:    lgh %r2, 196(%r15)
-; NOVEC-NEXT:    srlg %r14, %r14, 48
-; NOVEC-NEXT:    lgh %r0, 192(%r15)
+; NOVEC-NEXT:    sllg %r12, %r12, 48
 ; NOVEC-NEXT:    lgh %r1, 194(%r15)
-; NOVEC-NEXT:    sth %r14, 14(%r13)
-; NOVEC-NEXT:    sllg %r14, %r12, 48
+; NOVEC-NEXT:    ldgr %f0, %r12
+; NOVEC-NEXT:    sllg %r14, %r14, 48
+; NOVEC-NEXT:    lgh %r0, 192(%r15)
+; NOVEC-NEXT:    lgdr %r12, %f0
 ; NOVEC-NEXT:    ldgr %f0, %r14
 ; NOVEC-NEXT:    sllg %r5, %r5, 48
 ; NOVEC-NEXT:    lgdr %r14, %f0
@@ -562,6 +560,7 @@ define void @fun4(ptr %Src, ptr %Dst) {
 ; NOVEC-NEXT:    lgdr %r1, %f0
 ; NOVEC-NEXT:    ldgr %f0, %r0
 ; NOVEC-NEXT:    lgdr %r0, %f0
+; NOVEC-NEXT:    srlg %r12, %r12, 48
 ; NOVEC-NEXT:    srlg %r14, %r14, 48
 ; NOVEC-NEXT:    srlg %r5, %r5, 48
 ; NOVEC-NEXT:    srlg %r4, %r4, 48
@@ -569,6 +568,7 @@ define void @fun4(ptr %Src, ptr %Dst) {
 ; NOVEC-NEXT:    srlg %r2, %r2, 48
 ; NOVEC-NEXT:    srlg %r1, %r1, 48
 ; NOVEC-NEXT:    srlg %r0, %r0, 48
+; NOVEC-NEXT:    sth %r12, 14(%r13)
 ; NOVEC-NEXT:    sth %r14, 12(%r13)
 ; NOVEC-NEXT:    sth %r5, 10(%r13)
 ; NOVEC-NEXT:    sth %r4, 8(%r13)

@@ -16,7 +16,7 @@ using namespace llvm;
 /// Pre-RA scheduling ///
 
 static cl::opt<unsigned> TopCycles(
-    "topcycles", cl::Hidden, cl::init(2),
+    "topcycles", cl::Hidden, cl::init(6),
     cl::desc("Number of (decoder) cycles considered by the heuristics for the "
              "top of the scheduling region."));
 
@@ -200,10 +200,7 @@ bool SystemZPreRASchedStrategy::isSchedLowCand(const SUnit *SU,
 
   // Return true for a (vreg) def when no uses become live. Prioritize
   // FP/vector regs over GPRs.
-  const MachineInstr *MI = SU->getInstr();
-  if (!MI->getNumOperands() || MI->isCopy())
-    return false;
-  const MachineOperand &MO0 = MI->getOperand(0);
+  const MachineOperand &MO0 = SU->getInstr()->getOperand(0);
   if (isRegDef(MO0)) {
     const TargetRegisterClass *RC = DAG->MRI.getRegClass(MO0.getReg());
     int RegWeight = TRI->getRegClassWeight(RC).RegWeight;
@@ -212,44 +209,6 @@ bool SystemZPreRASchedStrategy::isSchedLowCand(const SUnit *SU,
     return VR16DefNoKill || (!VR16PChange && GRX32DefNoKill);
   }
   return false;
-}
-
-int SystemZPreRASchedStrategy::computeSULivenessScore(
-    SchedCandidate &C, ScheduleDAGMILive *DAG, SchedBoundary *Zone) const {
-  const SUnit *SU = C.SU;
-  const MachineInstr *MI = SU->getInstr();
-  if (!RegionPolicy.ShouldTrackPressure || !MI->getNumOperands() ||
-      MI->isCopy())
-    return 0;
-  const MachineOperand &MO0 = MI->getOperand(0);
-  assert(!isPhysRegDef(MO0) && "Did not expect physreg def!");
-
-  bool IsKillingStore =
-      isStoreOfVReg(MI) && !DAG->getBotRPTracker().isRegLive(MO0.getReg());
-
-  // Pull down a defining SU if it preserves the scheduled latency while not
-  // causing any (vector) registers to become live. It should also be ok if
-  // there will be relatively many SUs scheduled above this one given the OOO
-  // execution.  TODO: Try scheduling small (DFSResult) subtrees as a unit.
-  const bool PreservesSchedLat = SU->getHeight() <= Zone->getScheduledLatency();
-  const unsigned SULatencyCycles = SU->Latency ? SU->Latency : 1;
-  const unsigned Margin =
-      SchedModel->getIssueWidth() * (TopCycles + SULatencyCycles - 1);
-  const bool HasDistToTop = NumLeft > Margin;
-  const bool SchedLow = !HighSUs.count(SU) &&
-                        (PreservesSchedLat || HasDistToTop) &&
-                        isSchedLowCand(SU, DAG);
-
-  // This handles regions with many chained stores of the same depth at the
-  // bottom in the input order (cactus). Push them upwards during scheduling.
-  const bool SchedHigh =
-      IsKillingStore && FirstStoreInGroupScheduled && StoresGroup.count(SU);
-
-  if (SchedLow)
-    return -1;
-  if (SchedHigh)
-    return 1;
-  return 0;
 }
 
 bool SystemZPreRASchedStrategy::shouldReduceLatency(SchedBoundary *Zone) const {
@@ -317,26 +276,62 @@ bool SystemZPreRASchedStrategy::tryCandidate(SchedCandidate &Cand,
     return TryCand.Reason != NoCand;
   }
 
-  // Look for an opportunity to reduce register liveness.
-  int TryCandScore = computeSULivenessScore(TryCand, DAG, Zone);
-  int CandScore = computeSULivenessScore(Cand, DAG, Zone);
-  if (tryLess(TryCandScore, CandScore, TryCand, Cand, LivenessReduce))
+  auto isLivenessRelated = [&](const SUnit *SU) {
+    const MachineInstr *MI = SU->getInstr();
+    if (!RegionPolicy.ShouldTrackPressure || !MI->getNumOperands() ||
+        MI->isCopy())
+      return false;
+    assert(!isPhysRegDef(MI->getOperand(0)) && "Did not expect physreg def!");
+    return true;
+  };
+  auto isSchedLow = [&](const SUnit *SU) {
+    return isLivenessRelated(SU) && !HighSUs.count(SU) &&
+           isSchedLowCand(SU, DAG);
+  };
+  auto isSchedHigh = [&](const SUnit *SU) {
+    const MachineInstr *MI = SU->getInstr();
+    bool IsKillingStore =
+        isLivenessRelated(SU) && isStoreOfVReg(MI) &&
+        !DAG->getBotRPTracker().isRegLive(MI->getOperand(0).getReg());
+    return IsKillingStore && FirstStoreInGroupScheduled &&
+           StoresGroup.count(SU);
+  };
+  auto shouldReallyReduceLatency = [&]() {
+    if (shouldReduceLatency(Zone))
+      if (const SUnit *HigherSU =
+              TryCand.SU->getHeight() > Cand.SU->getHeight()   ? TryCand.SU
+              : TryCand.SU->getHeight() < Cand.SU->getHeight() ? Cand.SU
+                                                               : nullptr) {
+        if (HigherSU->getHeight() > Zone->getScheduledLatency() &&
+            HigherSU->getDepth() < getRemLat(Zone))
+          return true;
+      }
+    return false;
+  };
+
+  bool PreservesSchedLat_Cand =
+      Cand.SU->getHeight() <= Zone->getScheduledLatency();
+  bool SchedLow_Cand = PreservesSchedLat_Cand && isSchedLow(Cand.SU);
+  bool SchedHigh_Cand = isSchedHigh(Cand.SU);
+  bool PreservesSchedLat_TryC =
+      TryCand.SU->getHeight() <= Zone->getScheduledLatency();
+  bool SchedLow_TryC = PreservesSchedLat_TryC && isSchedLow(TryCand.SU);
+  bool SchedHigh_TryC = isSchedHigh(TryCand.SU);
+
+  // One of the SUs is a store that opens a live range.
+  if (tryLess(SchedHigh_TryC, SchedHigh_Cand, TryCand, Cand, LivenessReduce))
     return TryCand.Reason != NoCand;
 
-  // Avoid increasing the scheduled latency. Put the higher SU above only if
-  // its depth is less than what's remaining.
-  if (shouldReduceLatency(Zone))
-    if (const SUnit *HigherSU =
-            TryCand.SU->getHeight() > Cand.SU->getHeight()   ? TryCand.SU
-            : TryCand.SU->getHeight() < Cand.SU->getHeight() ? Cand.SU
-                                                             : nullptr) {
-      if (HigherSU->getHeight() > Zone->getScheduledLatency() &&
-          HigherSU->getDepth()  < getRemLat(Zone)) {
-        tryLess(TryCand.SU->getHeight(), Cand.SU->getHeight(), TryCand, Cand,
-                GenericSchedulerBase::BotHeightReduce);
-        return TryCand.Reason != NoCand;
-      }
-    }
+  // One of the SUs closes a live range and preserves the scheduled latency.
+  if (tryGreater(SchedLow_TryC, SchedLow_Cand, TryCand, Cand, LivenessReduce))
+    return TryCand.Reason != NoCand;
+
+  // One or both SUs increase the scheduled latency.
+  if (shouldReallyReduceLatency()) {
+    tryLess(TryCand.SU->getHeight(), Cand.SU->getHeight(), TryCand, Cand,
+            GenericSchedulerBase::BotHeightReduce);
+    return TryCand.Reason != NoCand;
+  }
 
   // Weak edges help copy coalescing.
   if (tryLess(TryCand.SU->WeakSuccsLeft, Cand.SU->WeakSuccsLeft, TryCand, Cand,
