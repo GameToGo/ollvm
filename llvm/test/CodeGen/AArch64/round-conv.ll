@@ -250,12 +250,32 @@ entry:
   ret i32 %conv
 }
 
+; CHECK-LABEL: testnsws:
+; CHECK: fcvtns w0, s0
+; CHECK-NOT: frintx {{s[0-9]+}}, s0
+define i32 @testnsws(float %a) {
+entry:
+  %call = call float @llvm.roundeven.f32(float %a)
+  %conv = fptosi float %call to i32
+  ret i32 %conv
+}
+
 ; CHECK-LABEL: testasxs:
 ; CHECK: fcvtas x0, s0
 ; CHECK-NOT: frintx {{s[0-9]+}}, s0
 define i64 @testasxs(float %a) {
 entry:
   %call = call float @roundf(float %a) nounwind readnone
+  %conv = fptosi float %call to i64
+  ret i64 %conv
+}
+
+; CHECK-LABEL: testnsxs:
+; CHECK: fcvtns x0, s0
+; CHECK-NOT: frintx {{s[0-9]+}}, s0
+define i64 @testnsxs(float %a) {
+entry:
+  %call = call float @llvm.roundeven.f32(float %a)
   %conv = fptosi float %call to i64
   ret i64 %conv
 }
@@ -270,12 +290,32 @@ entry:
   ret i32 %conv
 }
 
+; CHECK-LABEL: testnswd:
+; CHECK: fcvtns w0, d0
+; CHECK-NOT: frintx {{d[0-9]+}}, d0
+define i32 @testnswd(double %a) {
+entry:
+  %call = call double @llvm.roundeven.f64(double %a)
+  %conv = fptosi double %call to i32
+  ret i32 %conv
+}
+
 ; CHECK-LABEL: testasxd:
 ; CHECK: fcvtas x0, d0
 ; CHECK-NOT: frintx {{d[0-9]+}}, d0
 define i64 @testasxd(double %a) {
 entry:
   %call = call double @round(double %a) nounwind readnone
+  %conv = fptosi double %call to i64
+  ret i64 %conv
+}
+
+; CHECK-LABEL: testnsxd:
+; CHECK: fcvtns x0, d0
+; CHECK-NOT: frintx {{d[0-9]+}}, d0
+define i64 @testnsxd(double %a) {
+entry:
+  %call = call double @llvm.roundeven.f64(double %a)
   %conv = fptosi double %call to i64
   ret i64 %conv
 }
@@ -290,12 +330,32 @@ entry:
   ret i32 %conv
 }
 
+; CHECK-LABEL: testnuws:
+; CHECK: fcvtnu w0, s0
+; CHECK-NOT: frintx {{s[0-9]+}}, s0
+define i32 @testnuws(float %a) {
+entry:
+  %call = call float @llvm.roundeven.f32(float %a)
+  %conv = fptoui float %call to i32
+  ret i32 %conv
+}
+
 ; CHECK-LABEL: testauxs:
 ; CHECK: fcvtau x0, s0
 ; CHECK-NOT: frintx {{s[0-9]+}}, s0
 define i64 @testauxs(float %a) {
 entry:
   %call = call float @roundf(float %a) nounwind readnone
+  %conv = fptoui float %call to i64
+  ret i64 %conv
+}
+
+; CHECK-LABEL: testnuxs:
+; CHECK: fcvtnu x0, s0
+; CHECK-NOT: frintx {{s[0-9]+}}, s0
+define i64 @testnuxs(float %a) {
+entry:
+  %call = call float @llvm.roundeven.f32(float %a)
   %conv = fptoui float %call to i64
   ret i64 %conv
 }
@@ -310,12 +370,32 @@ entry:
   ret i32 %conv
 }
 
+; CHECK-LABEL: testnuwd:
+; CHECK: fcvtnu w0, d0
+; CHECK-NOT: frintx {{d[0-9]+}}, d0
+define i32 @testnuwd(double %a) {
+entry:
+  %call = call double @llvm.roundeven.f64(double %a)
+  %conv = fptoui double %call to i32
+  ret i32 %conv
+}
+
 ; CHECK-LABEL: testauxd:
 ; CHECK: fcvtau x0, d0
 ; CHECK-NOT: frintx {{d[0-9]+}}, d0
 define i64 @testauxd(double %a) {
 entry:
   %call = call double @round(double %a) nounwind readnone
+  %conv = fptoui double %call to i64
+  ret i64 %conv
+}
+
+; CHECK-LABEL: testnuxd:
+; CHECK: fcvtnu x0, d0
+; CHECK-NOT: frintx {{d[0-9]+}}, d0
+define i64 @testnuxd(double %a) {
+entry:
+  %call = call double @llvm.roundeven.f64(double %a)
   %conv = fptoui double %call to i64
   ret i64 %conv
 }
@@ -328,3 +408,5 @@ declare float @truncf(float) nounwind readnone
 declare double @trunc(double) nounwind readnone
 declare float @roundf(float) nounwind readnone
 declare double @round(double) nounwind readnone
+declare float @llvm.roundeven.f32(float)
+declare double @llvm.roundeven.f64(double)
