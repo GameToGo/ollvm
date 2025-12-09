@@ -238,6 +238,8 @@ Changes to the LLVM tools
   emitted on stdout, to account for spaces or other special characters in path.
   (`#97305 <https://github.com/llvm/llvm-project/pull/97305>`_).
 
+* `llvm-objcopy` no longer corrupts the symbol table when `--update-section` is called for ELF files.
+
 Changes to LLDB
 ---------------------------------
 
