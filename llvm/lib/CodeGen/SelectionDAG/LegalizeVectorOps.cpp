@@ -29,6 +29,7 @@
 #include "llvm/ADT/DenseMap.h"
 #include "llvm/ADT/SmallVector.h"
 #include "llvm/Analysis/TargetLibraryInfo.h"
+#include "llvm/Analysis/ValueTracking.h"
 #include "llvm/Analysis/VectorUtils.h"
 #include "llvm/CodeGen/ISDOpcodes.h"
 #include "llvm/CodeGen/SelectionDAG.h"
@@ -1812,44 +1813,83 @@ SDValue VectorLegalizer::ExpandVP_FCOPYSIGN(SDNode *Node) {
 
 SDValue VectorLegalizer::ExpandLOOP_DEPENDENCE_MASK(SDNode *N) {
   SDLoc DL(N);
+  EVT VT = N->getValueType(0);
   SDValue SourceValue = N->getOperand(0);
   SDValue SinkValue = N->getOperand(1);
-  SDValue EltSize = N->getOperand(2);
+  SDValue EltSizeInBytes = N->getOperand(2);
+  const Function &F = DAG.getMachineFunction().getFunction();
 
-  bool IsReadAfterWrite = N->getOpcode() == ISD::LOOP_DEPENDENCE_RAW_MASK;
-  EVT VT = N->getValueType(0);
+  // Note: The lane offset is scalable if the mask is scalable.
+  ElementCount LaneOffset =
+      ElementCount::get(N->getConstantOperandVal(3), VT.isScalableVT());
+
   EVT PtrVT = SourceValue->getValueType(0);
+  bool IsReadAfterWrite = N->getOpcode() == ISD::LOOP_DEPENDENCE_RAW_MASK;
 
+  // Take the difference between the pointers and divided by the element size,
+  // to see how many lanes separate them.
   SDValue Diff = DAG.getNode(ISD::SUB, DL, PtrVT, SinkValue, SourceValue);
   if (IsReadAfterWrite)
     Diff = DAG.getNode(ISD::ABS, DL, PtrVT, Diff);
+  Diff = DAG.getNode(ISD::SDIV, DL, PtrVT, Diff, EltSizeInBytes);
 
-  Diff = DAG.getNode(ISD::SDIV, DL, PtrVT, Diff, EltSize);
-
-  // If the difference is positive then some elements may alias
-  EVT CmpVT = TLI.getSetCCResultType(DAG.getDataLayout(), *DAG.getContext(),
-                                     Diff.getValueType());
+  // The pointers do not alias if:
+  //  * Diff <= 0 (WAR_MASK)
+  //  * Diff == 0 (RAW_MASK)
+  EVT CmpVT = VT.getVectorElementType();
   SDValue Zero = DAG.getConstant(0, DL, PtrVT);
   SDValue Cmp = DAG.getSetCC(DL, CmpVT, Diff, Zero,
                              IsReadAfterWrite ? ISD::SETEQ : ISD::SETLE);
 
-  // Create the lane mask
-  EVT SplatVT = VT.changeElementType(PtrVT);
-  SDValue DiffSplat = DAG.getSplat(SplatVT, DL, Diff);
+  // The pointers do not alias within the mask if Diff >= MaxMaskLane. As:
+  //  * `(ptrB - ptrA) >= elementSize * lane` (WAR_MASK)
+  //  * `(ptrB - ptrA) >= elementSize * lane` (RAW_MASK)
+  // Would both be all true.
+  ElementCount MaxMaskLaneEC = LaneOffset + VT.getVectorElementCount();
+  SDValue MaxMaskLane = DAG.getElementCount(DL, PtrVT, MaxMaskLaneEC);
+  Cmp = DAG.getNode(ISD::OR, DL, CmpVT, Cmp,
+                    DAG.getSetCC(DL, CmpVT, Diff, MaxMaskLane, ISD::SETUGE));
+
+  // Attempt to determine the max "meaningful" value of Diff for the comparison
+  // with the lane step_vector. We do not have to consider values that would
+  // result in an "all-true" mask due to any of the above cases. This puts a
+  // fairly low upper bound on the element bitwidth needed for the comparison,
+  // which results in efficient codegen (since fewer vectors are needed). Note:
+  // If the upper bound is scalable, we must know the vscale range (otherwise,
+  // we fall back to a very conservative bound).
+  unsigned MaxMeaningfulDiff = 0;
+  if (MaxMaskLaneEC.isScalable()) {
+    ConstantRange VScaleRange = getVScaleRange(&F, /*BitWidth*/ 64);
+    if (!VScaleRange.isFullSet())
+      MaxMeaningfulDiff = MaxMaskLaneEC.getKnownMinValue() *
+                          VScaleRange.getUpper().getZExtValue();
+  } else {
+    MaxMeaningfulDiff = MaxMaskLaneEC.getFixedValue();
+  }
+
+  // Note: MaxMeaningfulDiff is zero if the upper bound is unknown.
+  unsigned SplatBitWidth =
+      !MaxMeaningfulDiff
+          ? 32 // Surely 2**32 lanes is enough.
+          : std::max<unsigned>(PowerOf2Ceil(Log2_32(MaxMeaningfulDiff) + 1), 8);
+  EVT SplatEltVT = MVT::getIntegerVT(SplatBitWidth);
+  EVT SplatVT = VT.changeElementType(SplatEltVT);
+
+  // Truncate and splat the diff. If this ends up being an unsafe truncate (i.e,
+  // it does not fit within SplatBitWidth bits), the mask is already all-true.
+  SDValue DiffTrunc =
+      DAG.getExtOrTrunc(!IsReadAfterWrite, Diff, DL, SplatEltVT);
+  SDValue DiffSplat = DAG.getSplat(SplatVT, DL, DiffTrunc);
+
   SDValue VectorStep = DAG.getStepVector(DL, SplatVT);
-  EVT MaskVT = VT.changeElementType(MVT::i1);
-  SDValue DiffMask =
-      DAG.getSetCC(DL, MaskVT, VectorStep, DiffSplat, ISD::CondCode::SETULT);
+  // Add the lane offset. A non-zero lane offset often comes from a
+  // larger-than-legal vector length being split in two.
+  SDValue LaneIndices = DAG.getNode(
+      ISD::ADD, DL, SplatVT, VectorStep,
+      DAG.getSplat(SplatVT, DL,
+                   DAG.getElementCount(DL, SplatEltVT, LaneOffset)));
+  SDValue DiffMask = DAG.getSetCC(DL, VT, LaneIndices, DiffSplat, ISD::SETULT);
 
-  EVT EltVT = VT.getVectorElementType();
-  // Extend the diff setcc in case the intrinsic has been promoted to a vector
-  // type with elements larger than i1
-  if (EltVT.getScalarSizeInBits() > MaskVT.getScalarSizeInBits())
-    DiffMask = DAG.getNode(ISD::ANY_EXTEND, DL, VT, DiffMask);
-
-  // Splat the compare result then OR it with the lane mask
-  if (CmpVT.getScalarSizeInBits() < EltVT.getScalarSizeInBits())
-    Cmp = DAG.getNode(ISD::ZERO_EXTEND, DL, EltVT, Cmp);
   SDValue Splat = DAG.getSplat(VT, DL, Cmp);
   return DAG.getNode(ISD::OR, DL, VT, DiffMask, Splat);
 }
