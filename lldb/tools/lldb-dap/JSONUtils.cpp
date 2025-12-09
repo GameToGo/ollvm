@@ -825,9 +825,10 @@ VariableDescription::VariableDescription(lldb::SBValue v,
 }
 
 std::string VariableDescription::GetResult(protocol::EvaluateContext context) {
-  // In repl context, the results can be displayed as multiple lines so more
-  // detailed descriptions can be returned.
-  if (context != protocol::eEvaluateContextRepl)
+  // In repl and clipboard contexts, the results can be displayed as multiple
+  // lines so more detailed descriptions can be returned.
+  if (context != protocol::eEvaluateContextRepl &&
+      context != protocol::eEvaluateContextClipboard)
     return display_value;
 
   if (!v.IsValid())
@@ -836,7 +837,10 @@ std::string VariableDescription::GetResult(protocol::EvaluateContext context) {
   // Try the SBValue::GetDescription(), which may call into language runtime
   // specific formatters (see ValueObjectPrinter).
   lldb::SBStream stream;
-  v.GetDescription(stream);
+  if (context == protocol::eEvaluateContextRepl)
+    v.GetDescription(stream, lldb::eDescriptionLevelFull);
+  else
+    v.GetDescription(stream, lldb::eDescriptionLevelBrief);
   llvm::StringRef description = stream.GetData();
   return description.trim().str();
 }
