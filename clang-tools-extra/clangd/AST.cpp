@@ -1040,5 +1040,48 @@ bool isExpandedFromParameterPack(const ParmVarDecl *D) {
   return getUnderlyingPackType(D) != nullptr;
 }
 
+bool isLikelyForwardingFunction(FunctionTemplateDecl *FT) {
+  const auto *FD = FT->getTemplatedDecl();
+  const auto NumParams = FD->getNumParams();
+  // Check whether its last parameter is a parameter pack...
+  if (NumParams > 0) {
+    const auto *LastParam = FD->getParamDecl(NumParams - 1);
+    if (const auto *PET = dyn_cast<PackExpansionType>(LastParam->getType())) {
+      // ... of the type T&&... or T...
+      const auto BaseType = PET->getPattern().getNonReferenceType();
+      if (const auto *TTPT =
+              dyn_cast<TemplateTypeParmType>(BaseType.getTypePtr())) {
+        // ... whose template parameter comes from the function directly
+        if (FT->getTemplateParameters()->getDepth() == TTPT->getDepth()) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+bool ForwardingToConstructorVisitor::VisitCallExpr(CallExpr *E) {
+  if (auto *FD = E->getDirectCallee()) {
+    if (auto *PT = FD->getPrimaryTemplate();
+        PT && isLikelyForwardingFunction(PT)) {
+      ForwardingToConstructorVisitor Visitor{};
+      Visitor.TraverseStmt(FD->getBody());
+      std::move(Visitor.Constructors.begin(), Visitor.Constructors.end(),
+                std::back_inserter(Constructors));
+    }
+  }
+  return true;
+}
+
+bool ForwardingToConstructorVisitor::VisitCXXNewExpr(CXXNewExpr *E) {
+  if (auto *CE = E->getConstructExpr()) {
+    if (auto *Callee = CE->getConstructor()) {
+      Constructors.push_back(Callee);
+    }
+  }
+  return true;
+}
+
 } // namespace clangd
 } // namespace clang

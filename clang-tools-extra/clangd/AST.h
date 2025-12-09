@@ -19,6 +19,7 @@
 #include "clang/AST/Decl.h"
 #include "clang/AST/DeclObjC.h"
 #include "clang/AST/NestedNameSpecifier.h"
+#include "clang/AST/RecursiveASTVisitor.h"
 #include "clang/AST/TypeLoc.h"
 #include "clang/Basic/SourceLocation.h"
 #include "clang/Lex/MacroInfo.h"
@@ -252,6 +253,23 @@ resolveForwardingParameters(const FunctionDecl *D, unsigned MaxDepth = 10);
 /// whose type is a bare type parameter pack (e.g. `Args...`), or a
 /// reference to one (e.g. `Args&...` or `Args&&...`).
 bool isExpandedFromParameterPack(const ParmVarDecl *D);
+
+/// Heuristic that checks if FT is forwarding a parameter pack to another
+/// function (e.g. `make_unique`).
+bool isLikelyForwardingFunction(FunctionTemplateDecl *FT);
+
+class ForwardingToConstructorVisitor
+    : public RecursiveASTVisitor<ForwardingToConstructorVisitor> {
+public:
+  ForwardingToConstructorVisitor() {}
+
+  bool VisitCallExpr(CallExpr *E);
+
+  bool VisitCXXNewExpr(CXXNewExpr *E);
+
+  // Output of this visitor
+  std::vector<CXXConstructorDecl *> Constructors{};
+};
 
 } // namespace clangd
 } // namespace clang
