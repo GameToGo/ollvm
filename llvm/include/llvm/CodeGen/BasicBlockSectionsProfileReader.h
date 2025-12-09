@@ -215,13 +215,11 @@ public:
   uint64_t getEdgeCount(StringRef FuncName, const UniqueBBID &SrcBBID,
                         const UniqueBBID &DestBBID) const;
 
-<<<<<<< HEAD
   std::pair<bool, FunctionPathAndClusterInfo>
   getFunctionPathAndClusterInfo(StringRef FuncName) const;
-=======
+
   SmallVector<CallsiteID>
   getPrefetchTargetsForFunction(StringRef FuncName) const;
->>>>>>> 9bd00b1ae0d0 (feat(AsmPrinter): Add support for emitting prefetch target symbols)
 
   // Initializes the FunctionNameToDIFilename map for the current module and
   // then reads the profile for the matching functions.
