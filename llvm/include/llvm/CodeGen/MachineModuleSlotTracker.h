@@ -11,6 +11,7 @@
 
 #include "llvm/IR/ModuleSlotTracker.h"
 #include "llvm/Support/Compiler.h"
+#include <functional>
 
 namespace llvm {
 
