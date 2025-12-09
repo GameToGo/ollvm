@@ -1686,7 +1686,10 @@ module std [system] {
       export * // TODO: Workaround for https://llvm.org/PR120108
     }
     module uses_allocator                     { header "__memory/uses_allocator.h" }
-    module uses_allocator_construction        { header "__memory/uses_allocator_construction.h" }
+    module uses_allocator_construction {
+      header "__memory/uses_allocator_construction.h"
+      export std.functional.reference_wrapper
+    }
 
     header "memory"
     export *
