@@ -1905,12 +1905,20 @@ bool SimplifyCFGOpt::hoistCommonCodeFromSuccessors(Instruction *TI,
 
     // Check if sizes and terminators of all successors match.
     bool AllSame =
-        none_of(UniqueSuccessors, [&UniqueSuccessors](BasicBlock *Succ) {
+        all_of(UniqueSuccessors, [&UniqueSuccessors](BasicBlock *Succ) {
           Instruction *Term0 = UniqueSuccessors[0]->getTerminator();
           Instruction *Term = Succ->getTerminator();
-          return !Term->isSameOperationAs(Term0) ||
-                 !equal(Term->operands(), Term0->operands()) ||
-                 UniqueSuccessors[0]->size() != Succ->size();
+          if (!Term->isSameOperationAs(Term0) ||
+              UniqueSuccessors[0]->size() != Succ->size())
+            return false;
+          if (auto *SI = dyn_cast<SwitchInst>(Term)) {
+            // Switch case values also need to be equal.
+            auto *SI0 = cast<SwitchInst>(Term0);
+            for (auto [Case, Case0] : zip(SI->cases(), SI0->cases()))
+              if (Case.getCaseValue() != Case0.getCaseValue())
+                return false;
+          }
+          return equal(Term->operands(), Term0->operands());
         });
     if (!AllSame)
       return false;
