@@ -776,6 +776,8 @@ Crash and bug fixes
 - Fixed a crash when compiling ``__real__`` or ``__imag__`` unary operator on scalar value with type promotion. (#GH160583)
 - Fixed a crash when parsing invalid nested name specifier sequences
   containing a single colon. (#GH167905)
+- Fixed a crash when evaluating nested requirements in requires-expressions that
+  reference invented parameters. (#GH166325)
 
 Improvements
 ^^^^^^^^^^^^
