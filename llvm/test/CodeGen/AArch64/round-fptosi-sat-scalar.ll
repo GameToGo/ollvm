@@ -98,8 +98,7 @@ define i32 @testmswh(half %a) {
 ;
 ; CHECK-GI-LABEL: testmswh:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintm h0, h0
-; CHECK-GI-NEXT:    fcvtzs w0, h0
+; CHECK-GI-NEXT:    fcvtms w0, h0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call half @llvm.floor.f16(half %a)
@@ -124,8 +123,7 @@ define i64 @testmsxh(half %a) {
 ;
 ; CHECK-GI-LABEL: testmsxh:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintm h0, h0
-; CHECK-GI-NEXT:    fcvtzs x0, h0
+; CHECK-GI-NEXT:    fcvtms x0, h0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call half @llvm.floor.f16(half %a)
@@ -141,8 +139,7 @@ define i32 @testmsws(float %a) {
 ;
 ; CHECK-GI-LABEL: testmsws:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintm s0, s0
-; CHECK-GI-NEXT:    fcvtzs w0, s0
+; CHECK-GI-NEXT:    fcvtms w0, s0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call float @llvm.floor.f32(float %a)
@@ -158,8 +155,7 @@ define i64 @testmsxs(float %a) {
 ;
 ; CHECK-GI-LABEL: testmsxs:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintm s0, s0
-; CHECK-GI-NEXT:    fcvtzs x0, s0
+; CHECK-GI-NEXT:    fcvtms x0, s0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call float @llvm.floor.f32(float %a)
@@ -175,8 +171,7 @@ define i32 @testmswd(double %a) {
 ;
 ; CHECK-GI-LABEL: testmswd:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintm d0, d0
-; CHECK-GI-NEXT:    fcvtzs w0, d0
+; CHECK-GI-NEXT:    fcvtms w0, d0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call double @llvm.floor.f64(double %a)
@@ -192,8 +187,7 @@ define i64 @testmsxd(double %a) {
 ;
 ; CHECK-GI-LABEL: testmsxd:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintm d0, d0
-; CHECK-GI-NEXT:    fcvtzs x0, d0
+; CHECK-GI-NEXT:    fcvtms x0, d0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call double @llvm.floor.f64(double %a)
@@ -296,8 +290,7 @@ define i32 @testpswh(half %a) {
 ;
 ; CHECK-GI-LABEL: testpswh:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintp h0, h0
-; CHECK-GI-NEXT:    fcvtzs w0, h0
+; CHECK-GI-NEXT:    fcvtps w0, h0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call half @llvm.ceil.f16(half %a)
@@ -322,8 +315,7 @@ define i64 @testpsxh(half %a) {
 ;
 ; CHECK-GI-LABEL: testpsxh:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintp h0, h0
-; CHECK-GI-NEXT:    fcvtzs x0, h0
+; CHECK-GI-NEXT:    fcvtps x0, h0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call half @llvm.ceil.f16(half %a)
@@ -339,8 +331,7 @@ define i32 @testpsws(float %a) {
 ;
 ; CHECK-GI-LABEL: testpsws:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintp s0, s0
-; CHECK-GI-NEXT:    fcvtzs w0, s0
+; CHECK-GI-NEXT:    fcvtps w0, s0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call float @llvm.ceil.f32(float %a)
@@ -356,8 +347,7 @@ define i64 @testpsxs(float %a) {
 ;
 ; CHECK-GI-LABEL: testpsxs:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintp s0, s0
-; CHECK-GI-NEXT:    fcvtzs x0, s0
+; CHECK-GI-NEXT:    fcvtps x0, s0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call float @llvm.ceil.f32(float %a)
@@ -373,8 +363,7 @@ define i32 @testpswd(double %a) {
 ;
 ; CHECK-GI-LABEL: testpswd:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintp d0, d0
-; CHECK-GI-NEXT:    fcvtzs w0, d0
+; CHECK-GI-NEXT:    fcvtps w0, d0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call double @llvm.ceil.f64(double %a)
@@ -390,8 +379,7 @@ define i64 @testpsxd(double %a) {
 ;
 ; CHECK-GI-LABEL: testpsxd:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintp d0, d0
-; CHECK-GI-NEXT:    fcvtzs x0, d0
+; CHECK-GI-NEXT:    fcvtps x0, d0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call double @llvm.ceil.f64(double %a)
@@ -418,7 +406,6 @@ define i32 @testzswh(half %a) {
 ;
 ; CHECK-GI-LABEL: testzswh:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintz h0, h0
 ; CHECK-GI-NEXT:    fcvtzs w0, h0
 ; CHECK-GI-NEXT:    ret
 entry:
@@ -444,7 +431,6 @@ define i64 @testzsxh(half %a) {
 ;
 ; CHECK-GI-LABEL: testzsxh:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintz h0, h0
 ; CHECK-GI-NEXT:    fcvtzs x0, h0
 ; CHECK-GI-NEXT:    ret
 entry:
@@ -461,7 +447,6 @@ define i32 @testzsws(float %a) {
 ;
 ; CHECK-GI-LABEL: testzsws:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintz s0, s0
 ; CHECK-GI-NEXT:    fcvtzs w0, s0
 ; CHECK-GI-NEXT:    ret
 entry:
@@ -478,7 +463,6 @@ define i64 @testzsxs(float %a) {
 ;
 ; CHECK-GI-LABEL: testzsxs:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintz s0, s0
 ; CHECK-GI-NEXT:    fcvtzs x0, s0
 ; CHECK-GI-NEXT:    ret
 entry:
@@ -495,7 +479,6 @@ define i32 @testzswd(double %a) {
 ;
 ; CHECK-GI-LABEL: testzswd:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintz d0, d0
 ; CHECK-GI-NEXT:    fcvtzs w0, d0
 ; CHECK-GI-NEXT:    ret
 entry:
@@ -512,7 +495,6 @@ define i64 @testzsxd(double %a) {
 ;
 ; CHECK-GI-LABEL: testzsxd:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintz d0, d0
 ; CHECK-GI-NEXT:    fcvtzs x0, d0
 ; CHECK-GI-NEXT:    ret
 entry:
@@ -540,8 +522,7 @@ define i32 @testaswh(half %a) {
 ;
 ; CHECK-GI-LABEL: testaswh:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frinta h0, h0
-; CHECK-GI-NEXT:    fcvtzs w0, h0
+; CHECK-GI-NEXT:    fcvtas w0, h0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call half @llvm.round.f16(half %a)
@@ -566,8 +547,7 @@ define i64 @testasxh(half %a) {
 ;
 ; CHECK-GI-LABEL: testasxh:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frinta h0, h0
-; CHECK-GI-NEXT:    fcvtzs x0, h0
+; CHECK-GI-NEXT:    fcvtas x0, h0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call half @llvm.round.f16(half %a)
@@ -583,8 +563,7 @@ define i32 @testasws(float %a) {
 ;
 ; CHECK-GI-LABEL: testasws:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frinta s0, s0
-; CHECK-GI-NEXT:    fcvtzs w0, s0
+; CHECK-GI-NEXT:    fcvtas w0, s0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call float @llvm.round.f32(float %a)
@@ -600,8 +579,7 @@ define i64 @testasxs(float %a) {
 ;
 ; CHECK-GI-LABEL: testasxs:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frinta s0, s0
-; CHECK-GI-NEXT:    fcvtzs x0, s0
+; CHECK-GI-NEXT:    fcvtas x0, s0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call float @llvm.round.f32(float %a)
@@ -617,8 +595,7 @@ define i32 @testaswd(double %a) {
 ;
 ; CHECK-GI-LABEL: testaswd:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frinta d0, d0
-; CHECK-GI-NEXT:    fcvtzs w0, d0
+; CHECK-GI-NEXT:    fcvtas w0, d0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call double @llvm.round.f64(double %a)
@@ -634,8 +611,7 @@ define i64 @testasxd(double %a) {
 ;
 ; CHECK-GI-LABEL: testasxd:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frinta d0, d0
-; CHECK-GI-NEXT:    fcvtzs x0, d0
+; CHECK-GI-NEXT:    fcvtas x0, d0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call double @llvm.round.f64(double %a)
@@ -662,8 +638,7 @@ define i32 @testnswh(half %a) {
 ;
 ; CHECK-GI-LABEL: testnswh:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintn h0, h0
-; CHECK-GI-NEXT:    fcvtzs w0, h0
+; CHECK-GI-NEXT:    fcvtns w0, h0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call half @llvm.roundeven.f16(half %a)
@@ -688,8 +663,7 @@ define i64 @testnsxh(half %a) {
 ;
 ; CHECK-GI-LABEL: testnsxh:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintn h0, h0
-; CHECK-GI-NEXT:    fcvtzs x0, h0
+; CHECK-GI-NEXT:    fcvtns x0, h0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call half @llvm.roundeven.f16(half %a)
@@ -705,8 +679,7 @@ define i32 @testnsws(float %a) {
 ;
 ; CHECK-GI-LABEL: testnsws:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintn s0, s0
-; CHECK-GI-NEXT:    fcvtzs w0, s0
+; CHECK-GI-NEXT:    fcvtns w0, s0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call float @llvm.roundeven.f32(float %a)
@@ -722,8 +695,7 @@ define i64 @testnsxs(float %a) {
 ;
 ; CHECK-GI-LABEL: testnsxs:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintn s0, s0
-; CHECK-GI-NEXT:    fcvtzs x0, s0
+; CHECK-GI-NEXT:    fcvtns x0, s0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call float @llvm.roundeven.f32(float %a)
@@ -739,8 +711,7 @@ define i32 @testnswd(double %a) {
 ;
 ; CHECK-GI-LABEL: testnswd:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintn d0, d0
-; CHECK-GI-NEXT:    fcvtzs w0, d0
+; CHECK-GI-NEXT:    fcvtns w0, d0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call double @llvm.roundeven.f64(double %a)
@@ -756,8 +727,7 @@ define i64 @testnsxd(double %a) {
 ;
 ; CHECK-GI-LABEL: testnsxd:
 ; CHECK-GI:       // %bb.0: // %entry
-; CHECK-GI-NEXT:    frintn d0, d0
-; CHECK-GI-NEXT:    fcvtzs x0, d0
+; CHECK-GI-NEXT:    fcvtns x0, d0
 ; CHECK-GI-NEXT:    ret
 entry:
   %r = call double @llvm.roundeven.f64(double %a)
