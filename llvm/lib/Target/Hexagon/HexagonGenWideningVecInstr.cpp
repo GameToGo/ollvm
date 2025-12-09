@@ -493,8 +493,7 @@ void HexagonGenWideningVecInstr::updateMPYConst(Intrinsic::ID IntId,
       OP->getType()->isVectorTy()) {
     // Create a vector with all elements equal to SplatVal
     Type *VecTy = OP->getType();
-    Value *splatVector =
-        ConstantInt::get(VecTy, static_cast<uint32_t>(SplatVal));
+    Value *splatVector = ConstantInt::get(VecTy, SplatVal, !IsOPZExt);
     OP = IsOPZExt ? IRB.CreateZExt(splatVector, VecTy)
                   : IRB.CreateSExt(splatVector, VecTy);
   } else {
