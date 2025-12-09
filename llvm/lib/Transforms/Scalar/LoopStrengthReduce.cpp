@@ -3984,10 +3984,10 @@ void LSRInstance::GenerateReassociationsImpl(LSRUse &LU, unsigned LUIdx,
     const SCEVConstant *InnerSumSC = dyn_cast<SCEVConstant>(InnerSum);
     if (InnerSumSC && SE.getTypeSizeInBits(InnerSumSC->getType()) <= 64 &&
         TTI.isLegalAddImmediate((uint64_t)F.UnfoldedOffset.getFixedValue() +
-                                InnerSumSC->getValue()->getZExtValue())) {
+                                InnerSumSC->getValue()->getSExtValue())) {
       F.UnfoldedOffset =
           Immediate::getFixed((uint64_t)F.UnfoldedOffset.getFixedValue() +
-                              InnerSumSC->getValue()->getZExtValue());
+                              InnerSumSC->getValue()->getSExtValue());
       if (IsScaledReg) {
         F.ScaledReg = nullptr;
         F.Scale = 0;
@@ -4002,10 +4002,10 @@ void LSRInstance::GenerateReassociationsImpl(LSRUse &LU, unsigned LUIdx,
     const SCEVConstant *SC = dyn_cast<SCEVConstant>(*J);
     if (SC && SE.getTypeSizeInBits(SC->getType()) <= 64 &&
         TTI.isLegalAddImmediate((uint64_t)F.UnfoldedOffset.getFixedValue() +
-                                SC->getValue()->getZExtValue()))
+                                SC->getValue()->getSExtValue()))
       F.UnfoldedOffset =
           Immediate::getFixed((uint64_t)F.UnfoldedOffset.getFixedValue() +
-                              SC->getValue()->getZExtValue());
+                              SC->getValue()->getSExtValue());
     else
       F.BaseRegs.push_back(*J);
     // We may have changed the number of register in base regs, adjust the
