@@ -314,6 +314,16 @@ struct MacroExpansion {
 class TokenRole;
 class AnnotatedLine;
 
+// Describes the kind of a block comment.
+enum class CommentKind {
+  // A plain comment, i.e. /* ... */.
+  Plain,
+  // A comment that starts with /*! or /**.
+  DocString,
+  // A comment that looks like a parameter, e.g. /*param=*/.
+  Parameter,
+};
+
 /// A wrapper around a \c Token storing information about the
 /// whitespace characters preceding it.
 struct FormatToken {
@@ -325,9 +335,9 @@ struct FormatToken {
         EndsBinaryExpression(false), PartOfMultiVariableDeclStmt(false),
         ContinuesLineCommentSection(false), Finalized(false),
         ClosesRequiresClause(false), EndsCppAttributeGroup(false),
-        BlockKind(BK_Unknown), Decision(FD_Unformatted),
-        PackingKind(PPK_Inconclusive), TypeIsFinalized(false),
-        Type(TT_Unknown) {}
+        BlockCommentKind(CommentKind::Plain), BlockKind(BK_Unknown),
+        Decision(FD_Unformatted), PackingKind(PPK_Inconclusive),
+        TypeIsFinalized(false), Type(TT_Unknown) {}
 
   /// The \c Token.
   Token Tok;
@@ -402,6 +412,14 @@ struct FormatToken {
 
   /// \c true if this token ends a group of C++ attributes.
   unsigned EndsCppAttributeGroup : 1;
+
+private:
+  /// Kind of block comment.
+  CommentKind BlockCommentKind = CommentKind::Plain;
+
+public:
+  CommentKind getBlockCommentKind() const { return BlockCommentKind; }
+  void setBlockCommentKind(CommentKind Kind) { BlockCommentKind = Kind; }
 
 private:
   /// Contains the kind of block if this token is a brace.
