@@ -14464,9 +14464,10 @@ static SDValue tryToFoldExtOfLoad(SelectionDAG &DAG, DAGCombiner &Combiner,
   SDValue OldExtValue(N, 0);
   bool NoReplaceTrunc = OldLoadVal.hasOneUse();
 
-  // Because we are replacing a load and a sext with a load-sext instruction,
-  // the dbg_value attached to the load will be of a smaller bit width, and we
-  // have to add a DW_OP_LLVM_fragment to the DIExpression.
+  // Because we are replacing a load and a s|z ext with a load-s|z ext
+  // instruction, the dbg_value attached to the load will be of a smaller bit
+  // width, and we have to add a DW_OP_LLVM_convert expression to get the
+  // correct size.
   auto SalvageToOldLoadSize = [&](SDValue From, SDValue To, bool IsSigned) {
     for (SDDbgValue *Dbg : DAG.GetDbgValues(From.getNode())) {
       unsigned VarBitsFrom = From->getValueSizeInBits(0);
@@ -14474,12 +14475,8 @@ static SDValue tryToFoldExtOfLoad(SelectionDAG &DAG, DAGCombiner &Combiner,
 
       // Build a convert expression for the s|z extend.
       const DIExpression *OldE = Dbg->getExpression();
-      SmallVector<uint64_t, 8> Ops;
-      dwarf::TypeKind TK =
-          IsSigned ? dwarf::DW_ATE_signed : dwarf::DW_ATE_unsigned;
-      Ops.append({dwarf::DW_OP_LLVM_convert, VarBitsFrom, TK,
-                  dwarf::DW_OP_LLVM_convert, VarBitsTo, TK});
-      auto *NewE = DIExpression::get(OldE->getContext(), Ops);
+      auto *NewE =
+          DIExpression::appendExt(OldE, VarBitsFrom, VarBitsTo, IsSigned);
 
       // Create a new SDDbgValue that points at the widened node with the
       // fragment.
