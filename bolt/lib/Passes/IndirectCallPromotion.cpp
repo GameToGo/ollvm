@@ -34,6 +34,7 @@ extern cl::OptionCategory BoltOptCategory;
 extern cl::opt<IndirectCallPromotionType> ICP;
 extern cl::opt<unsigned> Verbosity;
 extern cl::opt<unsigned> ExecutionCountThreshold;
+extern cl::opt<bool> EnableBAT;
 
 static cl::opt<unsigned> ICPJTRemainingPercentThreshold(
     "icp-jt-remaining-percent-threshold",
@@ -1401,6 +1402,8 @@ Error IndirectCallPromotion::runOnFunctions(BinaryContext &BC) {
         std::vector<std::unique_ptr<BinaryBasicBlock>> NewBBs =
             rewriteCall(*BB, Inst, std::move(ICPcode), MethodInfo.second);
 
+        if (opts::EnableBAT)
+          BC.getBAT()->updateInsertedBBHashMap(*BB, NewBBs);
         // Fix the CFG after inserting the new basic blocks.
         BinaryBasicBlock *MergeBlock =
             fixCFG(*BB, IsTailCall, IsJumpTable, std::move(NewBBs), Targets);

@@ -8,6 +8,7 @@
 
 #include "bolt/Profile/BoltAddressTranslation.h"
 #include "bolt/Core/BinaryFunction.h"
+#include "bolt/Utils/CommandLineOpts.h"
 #include "llvm/ADT/APInt.h"
 #include "llvm/Support/Errc.h"
 #include "llvm/Support/Error.h"
@@ -635,6 +636,23 @@ BoltAddressTranslation::translateSymbol(const BinaryContext &BC,
     SecondaryEntryId = getSecondaryEntryPointId(HotAddress, InputOffset);
 
   return std::pair(ParentBF, SecondaryEntryId);
+}
+
+void BoltAddressTranslation::updateInsertedBBHashMap(
+    const BinaryBasicBlock &OriginBB,
+    const std::vector<std::unique_ptr<BinaryBasicBlock>> &BBs) {
+  if (!opts::EnableBAT || !OriginBB.getFunction() || !OriginBB.getHash())
+    return;
+
+  auto &BBHashMap = getBBHashMap(OriginBB.getFunction()->getAddress());
+
+  for (const auto &BB : BBs) {
+    if (!BB)
+      continue;
+    // Update BBHashMap using the original BB's index and hash.
+    BBHashMap.addEntry(BB->getInputOffset(), OriginBB.getIndex(),
+                       OriginBB.getHash());
+  }
 }
 
 } // namespace bolt

@@ -64,6 +64,7 @@ using namespace object;
 namespace bolt {
 
 class BinaryFunction;
+class BoltAddressTranslation;
 
 /// Information on loadable part of the file.
 struct SegmentInfo {
@@ -279,6 +280,8 @@ class BinaryContext {
 
   /// Internal helper for removing section name from a lookup table.
   void deregisterSectionName(const BinarySection &Section);
+
+  BoltAddressTranslation *BAT = nullptr;
 
 public:
   static Expected<std::unique_ptr<BinaryContext>> createBinaryContext(
@@ -1559,6 +1562,10 @@ public:
     assert(IOAddressMap && "Address map not set yet");
     return *IOAddressMap;
   }
+
+  void setBAT(BoltAddressTranslation *B) { BAT = B; }
+
+  BoltAddressTranslation *getBAT() const { return BAT; }
 
   raw_ostream &outs() const { return Logger.Out; }
 
